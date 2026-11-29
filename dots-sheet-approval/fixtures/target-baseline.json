@@ -1,0 +1,7 @@
+{
+  "_comment": "Fabricated Target tab content. No Favor data.",
+  "B2": { "t": "string", "v": "Old title" },
+  "C2": { "t": "number", "v": 10 },
+  "B3": { "t": "string", "v": "Synthetic Group A" },
+  "C3": { "t": "number", "v": 4 }
+}

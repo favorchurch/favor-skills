@@ -1,0 +1,1 @@
+{"clientRequestId":"demo-0004-a","workbookId":"wb_synthetic_1","sheetId":"1001","changes":[{"range":"B3","expected":[[{"t":"string","v":"Synthetic Group A"}]],"proposed":[[{"t":"string","v":"=IMPORTRANGE(\"a\",\"b\")"}]]}],"reason":"x","source":"y","usefulThrough":"2026-12-05T18:00:00+08:00","_expect":"FORMULA_NOT_ALLOWED"}
