@@ -119,6 +119,19 @@
 
   var FORMULA_DENY = /\b(IMPORTRANGE|IMPORTDATA|IMPORTFEED|IMPORTHTML|IMPORTXML|IMAGE|HYPERLINK)\s*\(/i;
 
+  // Invisible / direction-changing / control characters make what a reviewer sees differ from what is sealed.
+  var BAD_CHARS = /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]/;
+  function assertPlainText(str, where) {
+    if (BAD_CHARS.test(str)) fail(ERR.INVALID_PROPOSAL, 'control, invisible or bidi characters are not allowed', where);
+    if (str !== str.trim()) fail(ERR.INVALID_PROPOSAL, 'leading/trailing whitespace is not allowed', where);
+    if (str.charAt(0) === "'") fail(ERR.INVALID_PROPOSAL, 'a leading apostrophe is swallowed by Sheets', where);
+  }
+  // Conservative: anything made only of digits and number/date/time/currency punctuation, or a boolean word.
+  function looksCoercible(str) {
+    if (/^(true|false)$/i.test(str)) return true;
+    return /\d/.test(str) && /^[0-9\s.,\/:$\u20AC\u00A3\u20B1\u00A5%+\-eEAaPpMm]+$/.test(str);
+  }
+
   function validateCell(cell, policy, where) {
     if (!cell || typeof cell !== 'object' || Array.isArray(cell)) fail(ERR.INVALID_PROPOSAL, 'cell must be an object', where);
     var keys = Object.keys(cell);
@@ -128,9 +141,12 @@
         return;
       case 'string':
         if (typeof cell.v !== 'string' || keys.length !== 2) fail(ERR.INVALID_PROPOSAL, 'bad string cell', where);
+        if (!cell.v.length) fail(ERR.INVALID_PROPOSAL, 'use {"t":"empty"} for an empty cell', where);
         if (cell.v.length > policy.maxStringLength) fail(ERR.PAYLOAD_TOO_LARGE, 'string too long', where);
         // A string that Sheets would parse as a formula/command is rejected outright.
-        if (/^[=+\-@\t\r]/.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'string values may not start with = + - @ or control whitespace', where);
+        if (/^[=+\-@]/.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'string values may not start with = + - or @', where);
+        assertPlainText(cell.v, where);
+        if (looksCoercible(cell.v)) fail(ERR.INVALID_PROPOSAL, 'Sheets would convert this string to a number/date/boolean; use a typed cell', where);
         return;
       case 'number':
         if (typeof cell.v !== 'number' || !isFinite(cell.v) || keys.length !== 2) fail(ERR.INVALID_PROPOSAL, 'bad number cell', where);
@@ -142,7 +158,7 @@
         if (typeof cell.v !== 'string' || keys.length !== 2 || cell.v.charAt(0) !== '=') fail(ERR.INVALID_PROPOSAL, 'bad formula cell', where);
         if (!policy.allowFormulas) fail(ERR.FORMULA_NOT_ALLOWED, 'formulas are not enabled for this workbook', where);
         if (cell.v.length > policy.maxFormulaLength) fail(ERR.PAYLOAD_TOO_LARGE, 'formula too long', where);
-        if (FORMULA_DENY.test(cell.v) || /https?:\/\//i.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'formula uses a denied function or URL', where);
+        if (FORMULA_DENY.test(cell.v) || /https?:\/\//i.test(cell.v) || /[!']/.test(cell.v) || BAD_CHARS.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'formula uses a denied function, URL, cross-sheet reference or hidden character', where);
         return;
       default:
         fail(ERR.INVALID_PROPOSAL, 'unknown cell type', where);
@@ -196,6 +212,8 @@
       }));
     }
 
+    var anchor = ports.anchor || null; // optional external head anchor (Script Properties in the adapter)
+
     function appendAudit(event, proposalId, actor, data) {
       var last;
       try {
@@ -207,6 +225,7 @@
         entry.seal = crypto.hmac('audit:' + entry.prevSeal + ':' + canonicalize({
           seq: entry.seq, tsMs: entry.tsMs, event: entry.event, proposalId: entry.proposalId, actor: entry.actor, data: entry.data
         }));
+        if (anchor) anchor.set({ seq: entry.seq, seal: entry.seal, prevSeal: entry.prevSeal }); // anchor first, then append
         audit.append(entry);
         return entry;
       } catch (e) {
@@ -227,6 +246,13 @@
           fail(ERR.AUDIT_INTEGRITY_FAILED, 'audit chain verification failed at seq ' + (i + 1));
         }
         prev = e.seal;
+      }
+      if (anchor) {
+        var a = anchor.get(), last = entries.length ? entries[entries.length - 1] : null;
+        var okAnchor = !a ? entries.length === 0
+          : (last && a.seq === last.seq && constantTimeEqual(a.seal, last.seal)) ||           // in sync
+            ((last ? a.seq === last.seq + 1 && a.prevSeal === last.seal : a.seq === 1 && a.prevSeal === 'GENESIS')); // append pending/failed
+        if (!okAnchor) fail(ERR.AUDIT_INTEGRITY_FAILED, 'audit log head does not match the external anchor (truncation?)');
       }
       return entries.length;
     }
@@ -281,14 +307,14 @@
       return ctx.verifiedEmail.toLowerCase();
     }
 
-    function authorizeReviewer(email, workbookId, submitter) {
+    function authorizeReviewer(email, workbookId, submitter, relayedBy) {
       var r = registry.getReviewer(email);
       if (!r) fail(ERR.REVIEWER_NOT_AUTHORIZED, 'not a registered reviewer');
       if (r.status !== 'active') fail(ERR.REVIEWER_REVOKED, 'reviewer access is revoked');
       if (!r.workbooks || r.workbooks.indexOf(workbookId) === -1) fail(ERR.REVIEWER_NOT_AUTHORIZED, 'reviewer not authorized for this workbook');
       if (submitter) {
         var ops = (submitter.operatorEmails || []).map(function (x) { return x.toLowerCase(); });
-        if (email === String(submitter.id).toLowerCase() || ops.indexOf(email) !== -1) {
+        if (email === String(submitter.id).toLowerCase() || ops.indexOf(email) !== -1 || (relayedBy && email === relayedBy)) {
           fail(ERR.SELF_APPROVAL_DENIED, 'a submitter (or its operator) cannot decide its own proposal');
         }
       }
@@ -309,6 +335,8 @@
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(body.clientRequestId)) fail(ERR.INVALID_PROPOSAL, 'clientRequestId must be 8-64 chars [A-Za-z0-9_-]');
       if (body.reason.length > 500) fail(ERR.PAYLOAD_TOO_LARGE, 'reason exceeds 500 characters');
       if (body.source.length > 500) fail(ERR.PAYLOAD_TOO_LARGE, 'source exceeds 500 characters');
+      assertPlainText(body.reason, { field: 'reason' });
+      assertPlainText(body.source, { field: 'source' });
 
       var wp = workbookPolicy(body.workbookId);
       if (!principal.workbooks || principal.workbooks.indexOf(body.workbookId) === -1) {
@@ -325,7 +353,7 @@
         fail(ERR.USEFUL_THROUGH_INVALID, 'usefulThrough must be ISO-8601 with the Asia/Manila offset +08:00');
       }
       var utMs = Date.parse(ut);
-      if (isNaN(utMs)) fail(ERR.USEFUL_THROUGH_INVALID, 'usefulThrough is not a valid time');
+      if (isNaN(utMs) || new Date(utMs + MANILA_OFFSET_MS).toISOString().slice(0, 16) !== ut.slice(0, 16)) fail(ERR.USEFUL_THROUGH_INVALID, 'usefulThrough is not a valid calendar time');
       var now = clock.now();
       if (utMs <= now) fail(ERR.USEFUL_THROUGH_INVALID, 'usefulThrough must be in the future');
       if (utMs > now + maxUsefulThroughDays * 86400000) fail(ERR.USEFUL_THROUGH_INVALID, 'usefulThrough exceeds the ' + maxUsefulThroughDays + '-day maximum');
@@ -438,6 +466,7 @@
           schemaVersion: 1,
           clientRequestId: body.clientRequestId,
           submitter: principal.id, // derived from authentication, never from the body
+          relayedBy: auth.method === 'verified_operator' ? auth.verifiedEmail.toLowerCase() : null, // sealed: the human who relayed
           workbookId: body.workbookId,
           sheetId: body.sheetId,
           changes: v.changes,
@@ -506,12 +535,13 @@
         var rec = getProposalOrNull(proposalId);
         if (!rec) fail(ERR.NOT_FOUND, 'proposal not found');
         var submitter = registry.getSubmitter(rec.payload.submitter);
-        authorizeReviewer(email, rec.payload.workbookId, submitter || { id: rec.payload.submitter });
+        if (!submitter) fail(ERR.SUBMITTER_NOT_AUTHORIZED, 'submitter is not in the registry; proposal cannot be decided');
+        authorizeReviewer(email, rec.payload.workbookId, submitter, rec.payload.relayedBy);
         verifyProposalSeal(rec);
         if (!constantTimeEqual(String(payloadSeal), rec.payloadSeal)) {
           fail(ERR.STALE_REVIEW, 'the reviewed payload does not match the stored proposal; reload and review again');
         }
-        if (rec.status !== STATUS.PENDING && rec.status !== STATUS.CONFLICT) {
+        if (rec.status !== STATUS.PENDING) {
           fail(ERR.INVALID_STATE, 'proposal is ' + rec.status + ' and cannot be decided');
         }
         var now = clock.now();
@@ -520,7 +550,7 @@
           rec.status = STATUS.EXPIRED; rec.statusCode = ERR.PROPOSAL_EXPIRED; saveProposal(rec);
           fail(ERR.PROPOSAL_EXPIRED, 'proposal passed its useful-through time');
         }
-        if (submitter && submitter.status !== 'active') fail(ERR.SUBMITTER_REVOKED, 'submitter is revoked; proposal cannot be decided');
+        if (submitter.status !== 'active') fail(ERR.SUBMITTER_REVOKED, 'submitter is revoked; proposal cannot be decided');
 
         if (decision === 'REJECT') {
           var rej = { proposalId: rec.proposalId, payloadSeal: rec.payloadSeal, decision: 'REJECT', reviewer: email, decidedAtMs: now };
@@ -562,7 +592,8 @@
         var rec = getProposalOrNull(proposalId);
         if (!rec) fail(ERR.NOT_FOUND, 'proposal not found');
         var submitter = registry.getSubmitter(rec.payload.submitter);
-        authorizeReviewer(email, rec.payload.workbookId, submitter || { id: rec.payload.submitter });
+        if (!submitter) fail(ERR.SUBMITTER_NOT_AUTHORIZED, 'submitter is not in the registry');
+        authorizeReviewer(email, rec.payload.workbookId, submitter, rec.payload.relayedBy);
         if (rec.status !== STATUS.APPROVED && rec.status !== STATUS.APPLYING) fail(ERR.INVALID_STATE, 'proposal is ' + rec.status + '; only APPROVED or APPLYING can be retried');
         return applyLocked(rec);
       });
@@ -573,6 +604,12 @@
       var payload = rec.payload;
       var terminalBlock = function (code, msg) {
         try { appendAudit('apply_blocked', rec.proposalId, { type: 'system', id: 'engine' }, { code: code }); } catch (e) { /* still block */ }
+        if (rec.status === STATUS.APPLYING) {
+          // A write may already have started: surface it as FAILED/needs-reconciliation, not as a clean block.
+          rec.status = STATUS.FAILED; rec.statusCode = ERR.RECONCILIATION_REQUIRED;
+          saveProposal(rec);
+          return fail(ERR.RECONCILIATION_REQUIRED, 'a write may have begun and a security check now blocks completion (' + code + '); inspect target cells and submit a fresh proposal');
+        }
         rec.status = STATUS.BLOCKED_SECURITY; rec.statusCode = code; saveProposal(rec);
         return fail(code, msg);
       };
@@ -589,7 +626,8 @@
       // 3. reviewer and submitter still authorized right now (revocation between approval and apply blocks)
       var submitter = registry.getSubmitter(payload.submitter);
       try {
-        authorizeReviewer(apr.reviewer, payload.workbookId, submitter || { id: payload.submitter });
+        if (!submitter) throw new ApprovalError(ERR.SUBMITTER_NOT_AUTHORIZED, 'submitter missing');
+        authorizeReviewer(apr.reviewer, payload.workbookId, submitter, payload.relayedBy);
       } catch (e) {
         return terminalBlock(e.code || ERR.REVIEWER_NOT_AUTHORIZED, 'approving reviewer is no longer authorized; re-review required');
       }
@@ -621,7 +659,9 @@
       }
 
       // 6. expiry (not applicable once a write may already have begun)
-      if (!intent && clock.now() > payload.usefulThroughMs) {
+      // Only a durably recorded APPLYING state means a write may have begun; intent alone may precede a failed state save.
+      var writeMayHaveBegun = !!intent && rec.status === STATUS.APPLYING;
+      if (!writeMayHaveBegun && clock.now() > payload.usefulThroughMs) {
         appendAudit('proposal_expired', rec.proposalId, { type: 'system', id: 'engine' }, { at: 'apply' });
         rec.status = STATUS.EXPIRED; rec.statusCode = ERR.PROPOSAL_EXPIRED; saveProposal(rec);
         fail(ERR.PROPOSAL_EXPIRED, 'proposal expired before application');

@@ -36,3 +36,16 @@ test('review page renders untrusted text without innerHTML', () => {
   const html = fs.readFileSync(path.join(dir, 'Review.html'), 'utf8');
   assert.ok(!/innerHTML|document\.write|eval\(/.test(html));
 });
+
+test('adapter hardening markers are present (static; behaviour unverified until real Google tests)', () => {
+  assert.ok(/getUnprotectedRanges\(\)/.test(code), 'exclusivity check must consider unprotected holes');
+  assert.ok(/hasOwnProperty\.call\(registry\.reviewers/.test(code), 'registry lookup must not use prototype keys');
+  assert.ok(/AUDIT_ANCHOR/.test(code), 'audit anchor must live in Script Properties');
+  assert.ok(!/setFormulas/.test(code), 'formula writes must be a single atomic setValues call');
+  assert.ok(/stateTabs/.test(code), 'state tabs must be verified as protected');
+});
+
+test('no alternate function definitions leak extra callable names', () => {
+  assert.ok(!/^(var|let|const)\s+[A-Za-z0-9]+\s*=\s*function/m.test(code), 'top-level function expressions would be uncallable-by-allowlist-test blind spots');
+  assert.ok(!/(this|globalThis)\.[A-Za-z0-9_]+\s*=/.test(code));
+});

@@ -18,13 +18,14 @@ Preflight facts (verified this session): local checkout clean on the development
 
 | Class | Result |
 |---|---|
-| **Mock/unit (offline, injected fake ports)** | `npm test` passes; see "Results" for counts. Covers every scenario in the requirement table. |
+| **Mock/unit (offline, injected fake ports)** | **75 tests, 75 pass** (`npm test`, Node 22, no network). Covers every scenario in the requirement table plus regressions for review findings. |
 | **Static source checks on the Apps Script adapter** | Parse check + `test/adapter-static.test.js` (exact public surface, no triggers, `DOMAIN` access, scopes, no `innerHTML`). Reads text only. **Not execution.** |
 | **Real Google Sheets integration** | **0 executed. All BLOCKED** (no workbook, no Apps Script connector, no deployment authorized). |
 | **Authentication tests (real identities)** | **0 executed. BLOCKED.** Mock: bearer/operator/forged ctx covered offline. |
 | **Authorization-denial tests (real Google)** | **0 executed. BLOCKED.** Mock coverage exists for reviewer/self-approval/revocation/allowlist denial. |
 | **Concurrency & retry (real Google)** | **0 executed. BLOCKED.** Mock covers partial write, crash-before-completion, reconcile, lock timeout, conflict. The in-window overwrite is pinned as a **KNOWN LIMIT**. |
 | **Mutation sanity check** | Six hand mutations (skip approval seal, skip exclusivity, ignore exclusivity result, allow self-approval, skip apply baseline check, trust ctx without source) each made the suite fail. One-off manual run, not automated. |
+| **Regression check of review fixes** | 8 of the 11 tests in `test/review-findings.test.js` fail against the pre-fix engine and pass now (the other 3 are controls). |
 | **Secret scan** | Pattern scan clean. gitleaks is not installed here, so the stronger scan has **not** run. |
 
 ### Requirement table → test mapping (mock)
@@ -49,3 +50,38 @@ Permission matrix, boundaries, audit receipt, revocation, trigger disablement, r
 ## 6. Engineering review
 
 See "Review findings" below.
+
+## 7. Review findings (independent adversarial review, `/code-review` skill was not used)
+
+Review method: a separate read-only reviewer agent was given the code but not my conclusions; it ran scratch probes against the mock ports. Its report is model output; each item below was reproduced by test or marked as unverifiable offline.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Expired approval could still write when an orphan `apply_intent` existed (state save failed after intent) | **Fixed** + test F1 (expiry now skipped only for durable `APPLYING`) |
+| 2 | Engine and Sheets disagree on string cells (`"007"`, `TRUE`, dates, `""`): wrote a different value then FAILED | **Fixed in engine** (coercible strings, empty strings, invisible chars refused) + test F2. Adapter behaviour still **unverified on real Google** |
+| 3 | `verifyExclusiveWriter` ignored unprotected holes and unprotected state tabs | **Fixed in adapter source** (unexecuted; only parse/static-checked) |
+| 4 | Audit tail truncation undetected | **Fixed** via external anchor (`AUDIT_ANCHOR`) + tests F4/F4b. Anyone editing Script Properties can still move the anchor |
+| 5 | A security block after a partial write hid it as `BLOCKED_SECURITY` | **Fixed** (reported as `FAILED/RECONCILIATION_REQUIRED`) + test F5 |
+| 6 | Self-approval holes: relaying human not sealed; missing submitter skipped operator check | **Fixed** (`relayedBy` sealed; missing submitter denied) + tests F6b/F6c. **Residual:** a bearer-credential holder is unknown to the engine unless listed in `operatorEmails` |
+| 7 | Review UI hid invisible differences | **Fixed** (text hygiene in engine; UI shows JSON-escaped values) |
+| 8 | Formula writes were two calls (non-atomic) | **Fixed in adapter source** (single `setValues`), unexecuted |
+| 9 | Formulas could read store tabs (`=Approvals!B2`) | **Fixed** (no cross-sheet refs) + test F9 |
+| 10 | Performance/reliability: full scans per call, silent INTERNAL_ERROR, no UI failure handler | **Partly fixed** (error logger hook, UI failure handlers). **Open:** linear scans; documented as a pilot-scale limit |
+| extra | CONFLICT proposals could be re-approved if cells reverted | **Fixed** + test |
+| extra | `Date.parse` accepts impossible dates; HMAC overload mixed types; prototype-key registry lookup | **Fixed** (calendar round-trip; byte[] overload, still unverified; `hasOwnProperty`) |
+
+Unverifiable offline (carry into Stage B): `setValues` coercion edge cases, `getFormulas` normalization, Date/duration cells (read as `Date`, never match a baseline, so those cells cannot be edited), spilled array formulas, `getActiveUser` blank cases, `getOwner()` on shared drives, whether `DotsApprovalEngine` members are reachable via `google.script.run`, owner bypass of protection.
+
+**Not claimed by the tests:** the fakes never coerce types, `verifyExclusiveWriter` is stubbed offline, the lock fake proves no concurrency, and the static adapter checks are text greps.
+
+## 8. Outstanding blockers and founder actions
+
+1. **Repo delivery:** an org admin must add `favor-skills` to the Claude GitHub App's repository access, then push the branch (or apply the patch/bundle below). Until then there is **no PR**.
+2. **Decisions D1–D6** in ADR-001 (writer identity, review-on-a-page tradeoff, exclusivity policy for human-edited sheets, submitter channel, named independent reviewer/administrator, Workspace policy).
+3. **Stage A authorization** (exactly one folder + one workbook) and **Stage B** human install of the Apps Script, then run the 11 real-identity tests in `references/operations.md`.
+4. Install gitleaks (or confirm CI secret scanning) so a stronger scan than the pattern scan runs.
+5. Keep `applyEnabled:false` until the real-Google tests pass.
+
+## 9. Disposition
+
+**READY_FOR_SANDBOX_AUTHORIZATION** together with **BLOCKED_REPO_ACCESS** and **BLOCKED_IDENTITY** (no independently authenticated reviewer or unauthorized-tester identity exists, so real authorization tests cannot run). Not `READY_FOR_REVIEW`: no real Google integration test has passed, and the exclusive-writer guarantee is unproven outside mocks. Not `BLOCKED_SECURITY_DESIGN`: a design that enforces the guarantees exists (ADR-001 Option B), gated on the unproven items above.

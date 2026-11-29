@@ -19,15 +19,15 @@ Installing a skill ≠ authenticating an identity ≠ authorizing an operation �
 
 ## Controls
 
-1. **Identity from the platform only.** Submitter identity = authenticated principal; body fields naming a submitter are rejected. Reviewer identity = `Session.getActiveUser()`; blank ⇒ `REVIEWER_IDENTITY_MISSING`. `getEffectiveUser()` is never reviewer identity (static test pins this).
+1. **Identity from the platform only.** The human who relayed a submission is recorded in the sealed payload (`relayedBy`) and can never decide it; a proposal whose submitter is missing from the registry cannot be decided. Submitter identity = authenticated principal; body fields naming a submitter are rejected. Reviewer identity = `Session.getActiveUser()`; blank ⇒ `REVIEWER_IDENTITY_MISSING`. `getEffectiveUser()` is never reviewer identity (static test pins this).
 2. **Every callable entrypoint authorizes itself.** The exposed surface is an exact allowlist (tested); extra arguments are ignored; identity cannot be passed in.
 3. **Apply derives authority from the record.** A sealed approval (HMAC over proposal id, payload seal, decision, reviewer, time) bound to the exact payload; re-checks reviewer and submitter status, allowlist and expiry at execution.
 4. **Payload integrity.** HMAC-SHA256 seal with a server-held key (Script Properties). Reviewer approves a specific seal (`STALE_REVIEW` otherwise).
-5. **Audit-before-write.** `apply_intent` is persisted before any target write; completion after verified read-back. Audit is append-only by convention, hash-chained and HMAC-sealed, verified before apply.
+5. **Audit-before-write.** `apply_intent` is persisted before any target write; completion after verified read-back. Audit is append-only by convention, hash-chained and HMAC-sealed, and its head is anchored outside the sheet (Script Property `AUDIT_ANCHOR`), so edits **and tail truncation** are detected before apply. Intent alone never exempts an expired proposal: only a durably recorded `APPLYING` state does.
 6. **Idempotent, reconcilable apply.** Cells must each be exactly baseline or proposed on resume; anything else ⇒ `FAILED/RECONCILIATION_REQUIRED`.
 7. **Exclusive-writer gate.** Apply refuses unless protection that excludes all other editors is verified now. This is the only defence for the read→write window (see below).
 8. **No triggers, no public endpoint** in this build.
-9. **Injection hardening.** Strings starting `= + - @` refused; formulas off by default; `IMPORT*`/`IMAGE`/`HYPERLINK`/URLs always denied; review page renders text via `textContent` only.
+9. **Injection and look-alike hardening.** Strings starting `= + - @` refused; strings Sheets would coerce are refused (so the written value equals the approved value); control/zero-width/bidi characters refused in all text; formulas off by default and never cross-sheet; `IMPORT*`/`IMAGE`/`HYPERLINK`/URLs denied; the review page shows values JSON-escaped via `textContent` so invisible differences are visible.
 
 ## Concurrency, honestly
 
@@ -56,10 +56,12 @@ Each entry: `seq, tsMs, event, proposalId, actor{type,id}, data, prevSeal, seal`
 ## Residual risks
 
 1. Read→write window on non-exclusive tabs (above).
+1b. The bearer credential has no human attached: if a reviewer also holds a bearer credential the engine cannot know. Administrators must list every human who can use a credential in `operatorEmails`.
 2. The owner always bypasses protection; the writer identity is a high-value account (MFA, no interactive use).
 3. Store tabs are readable by Viewers; seals prevent forgery, not disclosure.
 4. HMAC key in Script Properties is visible to anyone with project edit access; restrict project editors to administrators.
-5. Audit append-only is conventional; an owner could delete rows (detected by chain verification, not prevented).
+5. Audit append-only is conventional; deletion/edit is detected (chain + external anchor), not prevented. Anyone who can edit Script Properties can also move the anchor.
 6. Account-level submitter identity; a compromised operator session can submit (but never approve).
 7. Unknown Google behaviours listed in ADR-001 until Stage B tests run.
-8. The connector in the engineering harness can write Sheets with `techsupport@` authority; it is outside this design and must not be used as an apply path.
+8. Scale: every call opens the workbook and scans store tabs; apply verifies the whole audit chain inside the lock. Fine for a pilot, but linear growth against the 6-minute execution cap needs indexing/archiving before production.
+9. The connector in the engineering harness can write Sheets with `techsupport@` authority; it is outside this design and must not be used as an apply path.

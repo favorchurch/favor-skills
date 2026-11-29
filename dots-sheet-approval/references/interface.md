@@ -37,9 +37,10 @@ Rules (strict; unknown fields are rejected, so `submitter`, `status`, `proposalI
 
 - `clientRequestId` 8–64 chars `[A-Za-z0-9_-]`: idempotency key. Same key + same payload returns the same proposal with `duplicate:true`; same key + different payload is `IDEMPOTENCY_CONFLICT`.
 - `sheetId` is the numeric gid, allowlisted per workbook. `range` is A1 (`B2` or `B2:C4`) inside an allowlisted range; no whole rows/columns; ranges in one proposal may not overlap; ≤ 10 cells by default.
-- Cells are typed: `{"t":"empty"}`, `{"t":"string","v":""}`, `{"t":"number","v":0}`, `{"t":"boolean","v":true}`, `{"t":"formula","v":"=…"}`. Strings starting with `= + - @` or control whitespace are refused. Formulas are refused unless the workbook enables them; `IMPORT*`, `IMAGE`, `HYPERLINK` and URLs are always refused.
+- Text hygiene: `reason`, `source` and string cells may not contain control, zero-width or bidi characters, newlines, or leading/trailing whitespace, and strings may not begin with an apostrophe. Empty strings are refused (use `{"t":"empty"}`). Strings Sheets would auto-convert (digits/dates/times/currency/percent-like text, `true`/`false`) are refused (use a typed cell). Violations are `INVALID_PROPOSAL`.
+- Cells are typed: `{"t":"empty"}`, `{"t":"string","v":""}`, `{"t":"number","v":0}`, `{"t":"boolean","v":true}`, `{"t":"formula","v":"=…"}`. Strings starting with `= + - @` or control whitespace are refused. Formulas are refused unless the workbook enables them; `IMPORT*`, `IMAGE`, `HYPERLINK`, URLs and any cross-sheet reference (`!`, quotes) are always refused.
 - `expected` is the baseline the submitter believes is in the cells. Every cell must differ between `expected` and `proposed` (no no-op cells).
-- `usefulThrough` must carry the explicit offset `+08:00` (Asia/Manila), be in the future, and be ≤ 30 days out.
+- `usefulThrough` must carry the explicit offset `+08:00` (Asia/Manila), be a real calendar time, be in the future, and be ≤ 30 days out.
 - Limits: reason ≤ 500, source ≤ 500, strings ≤ 1000, whole proposal ≤ 20000 characters.
 
 Success response (`status` is `PENDING`; **no target cell has changed**):
@@ -67,8 +68,8 @@ Request: `{ "proposalId": "prop_…" }` plus authenticated identity. Returns the
 | `APPLIED` | Written, read-back verified, completion audited. Only this status means cells changed. |
 | `REJECTED` | A human rejected. No write. |
 | `EXPIRED` | Past `usefulThrough` before application. Kept in history; no reminders. |
-| `CONFLICT` | Target cells no longer match the reviewed baseline. A fresh proposal is required. |
-| `FAILED` | Read-back mismatch or unreconcilable state. Investigate; fresh proposal needed. |
+| `CONFLICT` | Target cells no longer match the reviewed baseline. A fresh proposal is required; a CONFLICT proposal cannot be re-approved. |
+| `FAILED` | Read-back mismatch, unreconcilable state, or a security block that arrived after a write may have begun (`RECONCILIATION_REQUIRED`). Inspect the target cells; fresh proposal needed. |
 | `BLOCKED_SECURITY` | Integrity/approval/authorization check failed. Terminal until an administrator investigates. |
 
 ## Error codes

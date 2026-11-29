@@ -94,3 +94,14 @@ test('review view exposes live cells and flags baseline drift', () => {
   assert.equal(v.baselineMatches, false);
   assert.equal(w.entry.reviewList().data.length, 1);
 });
+
+test('internal errors are reported to an optional logger without changing the response', () => {
+  const w = makeWorld(); const seen = [];
+  const { createEntrypoints } = require('../src/entrypoints.js');
+  w.ports.registry.listSubmitters = () => { throw new Error('boom'); };
+  const entry = createEntrypoints(w.engine, { activeUserEmail: () => '', onInternalError: (e) => seen.push(e.message) });
+  const r = entry.submitProposal({ credential: DOT_TOKEN, proposal: proposalBody(w) });
+  assert.equal(r.error.code, ERR.INTERNAL_ERROR); assert.deepEqual(seen, ['boom']);
+  const entry2 = createEntrypoints(w.engine, { activeUserEmail: () => '', onInternalError: () => { throw new Error('logger broke'); } });
+  assert.equal(entry2.submitProposal({ credential: DOT_TOKEN, proposal: proposalBody(w) }).error.code, ERR.INTERNAL_ERROR);
+});

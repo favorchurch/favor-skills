@@ -107,6 +107,8 @@ function makeWorld(opts = {}) {
       getReviewer: (email) => { const r = w.registry.reviewers[email]; return r ? { email, ...r } : null; }
     }
   };
+  w.anchorState = null;
+  ports.anchor = { get: () => (w.anchorState ? { ...w.anchorState } : null), set: (a) => { if (w.failures.anchor) throw new Error('anchor down'); w.anchorState = { ...a }; } };
   w.ports = ports;
   w.engine = createEngine(ports, cfg);
   w.cfg = cfg;

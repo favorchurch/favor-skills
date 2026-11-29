@@ -8,22 +8,24 @@
 <script>
 // All values are rendered with textContent only: proposal text is untrusted.
 function el(t, text, cls){var e=document.createElement(t); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
-function cellText(c){return c.t==='empty'?'(empty)':c.t+': '+c.v;}
+// JSON.stringify escapes control/invisible characters so differences stay visible to the reviewer.
+function cellText(c){return c.t==='empty'?'(empty)':c.t+': '+JSON.stringify(c.v);}
+function fail_(d,e){d.appendChild(el('p','The request failed: '+(e&&e.message?e.message:'unknown error')+'. Reload before deciding.','bad'));}
 function load(){google.script.run.withSuccessHandler(function(r){var d=document.getElementById('list');d.textContent='';
   if(!r.ok){d.appendChild(el('p',r.error.code,'bad'));return;}
   var t=el('table');r.data.forEach(function(p){var tr=el('tr');[p.proposalId,p.status,p.usefulThrough].forEach(function(x){tr.appendChild(el('td',x));});
-    var b=el('button','Open');b.onclick=function(){open_(p.proposalId);};var td=el('td');td.appendChild(b);tr.appendChild(td);t.appendChild(tr);});d.appendChild(t);}).reviewList();}
+    var b=el('button','Open');b.onclick=function(){open_(p.proposalId);};var td=el('td');td.appendChild(b);tr.appendChild(td);t.appendChild(tr);});d.appendChild(t);}).withFailureHandler(function(e){fail_(document.getElementById('list'),e);}).reviewList();}
 function open_(id){google.script.run.withSuccessHandler(function(r){var d=document.getElementById('detail');d.textContent='';
   if(!r.ok){d.appendChild(el('p',r.error.code,'bad'));return;}var v=r.data;
   d.appendChild(el('h3','Proposal '+v.proposalId+' — '+v.status));
-  d.appendChild(el('p','Reason: '+v.reason));d.appendChild(el('p','Source: '+v.source));d.appendChild(el('p','Useful through (Asia/Manila): '+v.usefulThrough));
+  d.appendChild(el('p','Reason: '+JSON.stringify(v.reason)));d.appendChild(el('p','Source: '+JSON.stringify(v.source)));d.appendChild(el('p','Useful through (Asia/Manila): '+v.usefulThrough));
   if(!v.baselineMatches)d.appendChild(el('p','Target cells have changed since the baseline. Approval will be refused.','bad'));
   v.changes.forEach(function(ch,i){var t=el('table');t.appendChild(el('caption','Sheet '+v.sheetId+' '+ch.range));
     ch.expected.forEach(function(row,ri){row.forEach(function(c,ci){var tr=el('tr');tr.appendChild(el('td','r'+ri+'c'+ci));
       tr.appendChild(el('td','baseline: '+cellText(c)));tr.appendChild(el('td','now: '+cellText(v.current[i][ri][ci])));
       tr.appendChild(el('td','proposed: '+cellText(ch.proposed[ri][ci])));t.appendChild(tr);});});d.appendChild(t);});
   ['APPROVE','REJECT'].forEach(function(dec){var b=el('button',dec);b.onclick=function(){b.disabled=true;
-    google.script.run.withSuccessHandler(function(x){d.appendChild(el('pre',JSON.stringify(x,null,2)));load();}).reviewDecide(v.proposalId,dec,v.payloadSeal);};d.appendChild(b);});
-}).reviewGet(id);}
+    google.script.run.withSuccessHandler(function(x){d.appendChild(el('pre',JSON.stringify(x,null,2)));load();}).withFailureHandler(function(e){b.disabled=false;fail_(d,e);}).reviewDecide(v.proposalId,dec,v.payloadSeal);};d.appendChild(b);});
+}).withFailureHandler(function(e){fail_(document.getElementById('detail'),e);}).reviewGet(id);}
 load();
 </script></body></html>

@@ -25,6 +25,7 @@
           return { ok: true, data: fn.apply(null, arguments) };
         } catch (e) {
           if (e instanceof E.ApprovalError) return { ok: false, error: { code: e.code, message: e.message, details: e.details || undefined } };
+          try { if (identity && identity.onInternalError) identity.onInternalError(e); } catch (ignore) { /* never let logging change the outcome */ }
           return { ok: false, error: { code: E.ERR.INTERNAL_ERROR, message: 'internal error; nothing was changed' } };
         }
       };

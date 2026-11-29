@@ -43,7 +43,7 @@ function ports_() {
     newId: function () { return Utilities.getUuid().replace(/-/g, ''); },
     crypto: {
       hmac: function (m) {
-        var sig = Utilities.computeHmacSha256Signature(m, Utilities.base64Decode(key));
+        var sig = Utilities.computeHmacSha256Signature(Utilities.newBlob(m).getBytes(), Utilities.base64Decode(key)); // (byte[], byte[]) overload; UNVERIFIED on real Google
         return sig.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
       }
     },
@@ -54,13 +54,17 @@ function ports_() {
         try { return fn(); } finally { lock.releaseLock(); }
       }
     },
+    anchor: anchorPort_(),
     store: storePort_(ss),
     audit: auditPort_(ss),
     sheet: sheetPort_(ss),
     registry: {
       listSubmitters: function () { return registry.submitters; },
       getSubmitter: function (id) { return (registry.submitters.filter(function (s) { return s.id === id; })[0]) || null; },
-      getReviewer: function (email) { var r = registry.reviewers[email]; return r ? Object.assign({ email: email }, r) : null; }
+      getReviewer: function (email) {
+        if (!Object.prototype.hasOwnProperty.call(registry.reviewers, email)) return null; // no prototype-key lookups
+        var r = registry.reviewers[email]; return r ? Object.assign({ email: email }, r) : null;
+      }
     }
   };
 }
@@ -93,6 +97,14 @@ function storePort_(ss) {
     putApproval: function (a) { put_(TABS_.approvals, a.proposalId, a); }
   };
 }
+// External head anchor for the audit chain. Lives in Script Properties, which reviewers/viewers cannot edit,
+// so deleting tail rows from the Audit tab is detected by verifyAuditChain().
+function anchorPort_() {
+  return {
+    get: function () { var v = props_().getProperty('AUDIT_ANCHOR'); return v ? JSON.parse(v) : null; },
+    set: function (a) { props_().setProperty('AUDIT_ANCHOR', JSON.stringify(a)); }
+  };
+}
 function auditPort_(ss) {
   return {
     last: function () { var sh = tab_(ss, TABS_.audit), n = sh.getLastRow(); return n < 2 ? null : JSON.parse(sh.getRange(n, 2).getValue()); },
@@ -123,10 +135,10 @@ function sheetPort_(ss) {
     write: function (wb, gid, a1, cells) {
       if (wb !== ss.getId()) throw new Error('workbook mismatch');
       var r = sheetById_(ss, gid).getRange(a1);
-      // setFormulas takes "" for non-formula cells; setValues takes null-safe values. Use RichText-free typed writes.
-      r.setValues(cells.map(function (row) { return row.map(function (c) { return c.t === 'empty' || c.t === 'formula' ? '' : c.v; }); }));
-      var hasF = cells.some(function (row) { return row.some(function (c) { return c.t === 'formula'; }); });
-      if (hasF) r.setFormulas(cells.map(function (row) { return row.map(function (c) { return c.t === 'formula' ? c.v : null; }); }));
+      // ONE setValues call (atomic w.r.t. our own steps). setValues parses strings as user input, so a formula
+      // cell is passed as its "=..." text. The engine refuses string cells that Sheets would coerce
+      // (numbers, dates, booleans, leading apostrophes, invisible characters), and read-back catches anything else.
+      r.setValues(cells.map(function (row) { return row.map(function (c) { return c.t === 'empty' ? '' : c.v; }); }));
       SpreadsheetApp.flush();
     },
     /**
@@ -138,24 +150,38 @@ function sheetPort_(ss) {
     verifyExclusiveWriter: function (wb, gid, ranges) {
       var sheet = sheetById_(ss, gid), writer = Session.getEffectiveUser().getEmail().toLowerCase();
       var owner = ss.getOwner() ? ss.getOwner().getEmail().toLowerCase() : '';
-      if (owner !== writer) return { ok: false, reason: 'writer identity is not the workbook owner' };
+      if (!owner || owner !== writer) return { ok: false, reason: 'writer identity is not the workbook owner' };
+      function exclusive_(p) {
+        return !p.isWarningOnly() && !p.canDomainEdit() &&
+          p.getEditors().every(function (u) { return u.getEmail().toLowerCase() === writer; });
+      }
+      function overlapsRange_(a, b) { // a, b: Range
+        return !(a.getLastRow() < b.getRow() || b.getLastRow() < a.getRow() || a.getLastColumn() < b.getColumn() || b.getLastColumn() < a.getColumn());
+      }
+      // 1) the state tabs must be fully protected (sheet-level, no unprotected holes)
+      var stateTabs = [TABS_.proposals, TABS_.approvals, TABS_.audit];
+      for (var t = 0; t < stateTabs.length; t++) {
+        var sp = tab_(ss, stateTabs[t]).getProtections(SpreadsheetApp.ProtectionType.SHEET)[0];
+        if (!sp || !exclusive_(sp) || sp.getUnprotectedRanges().length) return { ok: false, reason: 'state tab ' + stateTabs[t] + ' is not exclusively protected' };
+      }
+      // 2) every target range must be inside an exclusive protection that does not exempt it
       var sheetProt = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0] || null;
       var rangeProts = sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE);
-      function ok_(p) {
-        if (p.canDomainEdit()) return false;
-        return p.getEditors().every(function (u) { return u.getEmail().toLowerCase() === writer; });
-      }
-      if (sheetProt && !sheetProt.isWarningOnly() && ok_(sheetProt)) return { ok: true };
       for (var i = 0; i < ranges.length; i++) {
-        var target = sheet.getRange(ranges[i]), covered = rangeProts.some(function (p) {
-          if (p.isWarningOnly() || !ok_(p)) return false;
-          var pr = p.getRange();
-          return pr.getRow() <= target.getRow() && pr.getColumn() <= target.getColumn() &&
-            pr.getLastRow() >= target.getLastRow() && pr.getLastColumn() >= target.getLastColumn();
-        });
-        if (!covered) return { ok: false, reason: 'range ' + ranges[i] + ' not covered by an exclusive protection' };
+        var target = sheet.getRange(ranges[i]), covered = false;
+        if (sheetProt && exclusive_(sheetProt)) {
+          covered = !sheetProt.getUnprotectedRanges().some(function (u) { return overlapsRange_(u, target); });
+        }
+        if (!covered) {
+          covered = rangeProts.some(function (p) {
+            if (!exclusive_(p)) return false;
+            var pr = p.getRange();
+            return pr.getRow() <= target.getRow() && pr.getColumn() <= target.getColumn() &&
+              pr.getLastRow() >= target.getLastRow() && pr.getLastColumn() >= target.getLastColumn();
+          });
+        }
+        if (!covered) return { ok: false, reason: 'range ' + ranges[i] + ' is not covered by an exclusive protection' };
       }
-      // Editors of the SPREADSHEET (not just of the protection) can still change unprotected cells; the target must be fully protected.
       return { ok: true };
     }
   };
@@ -165,7 +191,8 @@ function entry_() {
   var E = DotsApprovalEngine, X = DotsApprovalEntrypoints;
   var engine = E.createEngine(ports_(), json_('CONFIG_JSON'));
   return X.createEntrypoints(engine, {
-    activeUserEmail: function () { return Session.getActiveUser().getEmail(); } // blank => engine denies
+    activeUserEmail: function () { return Session.getActiveUser().getEmail(); }, // blank => engine denies
+    onInternalError: function (e) { console.error('INTERNAL_ERROR: ' + (e && e.name) + ': ' + (e && e.message)); } // no payloads/secrets
   });
 }
 
