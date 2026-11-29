@@ -3,6 +3,7 @@
 // Offline synthetic walkthrough using MOCK ports. Not Google integration evidence.
 const { makeWorld, proposalBody, S } = require('../test/helpers/fakes.js');
 const w = makeWorld();
+console.log('MOCK RUN: in-memory ports, applyEnabled=true in this mock config only. Real default (fixtures/config.example.json) is applyEnabled:false. Not Google evidence.');
 const show = (label, v) => console.log('\n## ' + label + '\n' + JSON.stringify(v, null, 2));
 w.user = '';
 const submitted = w.entry.submitProposal({ credential: 'dot-test-credential-0123456789-abcdef', proposal: proposalBody(w) });

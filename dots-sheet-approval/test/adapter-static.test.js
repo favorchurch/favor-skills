@@ -41,7 +41,10 @@ test('adapter hardening markers are present (static; behaviour unverified until 
   assert.ok(/getUnprotectedRanges\(\)/.test(code), 'exclusivity check must consider unprotected holes');
   assert.ok(/hasOwnProperty\.call\(registry\.reviewers/.test(code), 'registry lookup must not use prototype keys');
   assert.ok(/AUDIT_ANCHOR/.test(code), 'audit anchor must live in Script Properties');
-  assert.ok(!/setFormulas/.test(code), 'formula writes must be a single atomic setValues call');
+  assert.ok(!/setFormulas|\.setValues\(/.test(code), 'target writes must be one typed updateCells request, not parse-as-input setValues');
+  assert.ok(/updateCells/.test(code) && /stringValue/.test(code) && /formulaValue/.test(code), 'typed write must be used');
+  assert.deepEqual(manifest.dependencies.enabledAdvancedServices.map((x) => x.serviceId), ['sheets']);
+  assert.ok(/deleteApproval/.test(code), 'decision rollback needs deleteApproval');
   assert.ok(/stateTabs/.test(code), 'state tabs must be verified as protected');
 });
 

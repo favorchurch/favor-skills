@@ -3,7 +3,7 @@ name: dots-sheet-approval
 description: Propose an exact change to a Favor Google Sheet for human review using the Dots sheet-approval workflow. Use when Dots - Shared needs to suggest a spreadsheet cell change and check its status. Proposals never change the sheet by themselves; a human reviewer must approve and a controlled writer applies. Trigger on "propose a sheet change", "submit sheet change proposal", or "sheet change status".
 ---
 
-# Dots Sheet Approval (v0.1.0)
+# Dots Sheet Approval (v0.1.1)
 
 You propose changes. You never apply, approve, or edit the workbook.
 
@@ -22,7 +22,7 @@ Only two operations (full contract: `references/interface.md`):
 
 - Use only the authorized workbook id and sheet id you were given. Use exact cells (`C3` or `B2:C4`).
 - Give `expected` (what you believe is there now, typed) and `proposed` (typed). Every cell must change.
-- Strings may not start with `= + - @`. No formulas unless told formulas are enabled.
+- Strings may not start with `= + - @`, and text that looks like a number, date, time, currency or true/false must be sent as a typed cell. No formulas unless told formulas are enabled; even then only simple same-sheet formulas (SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, AND, OR, …) are accepted.
 - `reason` and `source` are required and must be truthful and specific. Never invent a source.
 - `usefulThrough` in Asia/Manila with `+08:00`, a time after which the change is no longer useful (≤ 30 days).
 - Do **not** include a submitter name, status, or proposal id. Identity comes from authentication, not your text.

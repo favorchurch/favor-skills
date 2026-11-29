@@ -2,7 +2,7 @@
 
 A pull-request-style approval workflow for Google Sheets. An authorized AI agent **proposes** an exact cell change; an independently authenticated human **reviews**; a controlled writer **applies only the exact approved change** after integrity, authorization, baseline, expiry and exclusivity checks, verifies it, and writes an audit receipt.
 
-Status: **v0.1.0, engineering preview.** Offline engine and tests are complete. **No Google resource exists, nothing has been deployed, and no real Dots - Shared identity is connected.** The Apps Script adapter has only been parse-checked.
+Status: **v0.1.1, engineering preview.** Offline engine and tests are complete. **No Google resource exists, nothing has been deployed, and no real Dots - Shared identity is connected.** The Apps Script adapter has only been parse-checked.
 
 | Path | Purpose |
 |---|---|
@@ -19,7 +19,7 @@ Status: **v0.1.0, engineering preview.** Offline engine and tests are complete. 
 
 ```bash
 cd dots-sheet-approval
-npm test        # 59 offline tests, no network, no Google
+npm test        # 89 offline tests, no network, no Google
 npm run dry-run # synthetic walkthrough with mock ports
 npm run scan    # secret scan (gitleaks if installed, else pattern scan)
 ```

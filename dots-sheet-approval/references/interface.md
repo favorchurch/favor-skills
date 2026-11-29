@@ -1,4 +1,4 @@
-# Interface contract (v0.1.0)
+# Interface contract (v0.1.1)
 
 The submitter sees exactly two operations. They are provider-neutral: any authorized agent adapter maps them to its own tool wrapper.
 
@@ -35,10 +35,10 @@ Request: `{ "proposal": { ... } }` plus the platform-authenticated identity (ope
 
 Rules (strict; unknown fields are rejected, so `submitter`, `status`, `proposalId` can never be supplied):
 
-- `clientRequestId` 8–64 chars `[A-Za-z0-9_-]`: idempotency key. Same key + same payload returns the same proposal with `duplicate:true`; same key + different payload is `IDEMPOTENCY_CONFLICT`.
+- `clientRequestId` 8–64 chars `[A-Za-z0-9_-]`: idempotency key. Same key + same payload returns the same proposal with `duplicate:true`; same key + different payload is `IDEMPOTENCY_CONFLICT`. An exact replay returns the original record even after its deadline (status `EXPIRED`), rather than a validation error.
 - `sheetId` is the numeric gid, allowlisted per workbook. `range` is A1 (`B2` or `B2:C4`) inside an allowlisted range; no whole rows/columns; ranges in one proposal may not overlap; ≤ 10 cells by default.
-- Text hygiene: `reason`, `source` and string cells may not contain control, zero-width or bidi characters, newlines, or leading/trailing whitespace, and strings may not begin with an apostrophe. Empty strings are refused (use `{"t":"empty"}`). Strings Sheets would auto-convert (digits/dates/times/currency/percent-like text, `true`/`false`) are refused (use a typed cell). Violations are `INVALID_PROPOSAL`.
-- Cells are typed: `{"t":"empty"}`, `{"t":"string","v":""}`, `{"t":"number","v":0}`, `{"t":"boolean","v":true}`, `{"t":"formula","v":"=…"}`. Strings starting with `= + - @` or control whitespace are refused. Formulas are refused unless the workbook enables them; `IMPORT*`, `IMAGE`, `HYPERLINK`, URLs and any cross-sheet reference (`!`, quotes) are always refused.
+- Text hygiene: `reason`, `source` and string cells may not contain control, zero-width or bidi characters, newlines, or leading/trailing whitespace, and strings may not begin with an apostrophe. Empty strings are refused (use `{"t":"empty"}`). Strings Sheets would auto-convert (digits/dates/times/currency/percent-like text, month-name dates such as `Jan 5`, accounting negatives such as `(123)`, `true`/`false`) are refused (use a typed cell). The adapter additionally writes every cell with an explicit type, so Sheets never parses strings as input. Violations are `INVALID_PROPOSAL`.
+- Cells are typed: `{"t":"empty"}`, `{"t":"string","v":""}`, `{"t":"number","v":0}`, `{"t":"boolean","v":true}`, `{"t":"formula","v":"=…"}`. Strings starting with `= + - @` or control whitespace are refused. Formulas are refused unless the workbook enables them. Enabled formulas are checked against an **allowlist**: functions `SUM AVERAGE MIN MAX COUNT COUNTA ROUND ROUNDUP ROUNDDOWN ABS IF AND OR NOT LEN UPPER LOWER TRIM CONCATENATE`, same-sheet A1 references, numbers, double-quoted strings, `TRUE`/`FALSE` and operators. Everything else (e.g. `INDIRECT`, `CHAR`, `OFFSET`, `IMPORT*`, named ranges, `Sheet!A1`, quoted sheet names) is `FORMULA_NOT_ALLOWED`. Formula text is compared case- and space-insensitively outside string literals, because Sheets rewrites it (`=sum(c2:c5)` → `=SUM(C2:C5)`).
 - `expected` is the baseline the submitter believes is in the cells. Every cell must differ between `expected` and `proposed` (no no-op cells).
 - `usefulThrough` must carry the explicit offset `+08:00` (Asia/Manila), be a real calendar time, be in the future, and be ≤ 30 days out.
 - Limits: reason ≤ 500, source ≤ 500, strings ≤ 1000, whole proposal ≤ 20000 characters.
@@ -105,4 +105,4 @@ Request: `{ "proposalId": "prop_…" }` plus authenticated identity. Returns the
 | `READBACK_MISMATCH` | Cells differ from approved values after writing. |
 | `RECONCILIATION_REQUIRED` | State is neither baseline nor proposed. |
 | `FORBIDDEN` | Reserved. |
-| `INTERNAL_ERROR` | Unexpected failure; no detail is returned; nothing was changed. |
+| `INTERNAL_ERROR` | Unexpected failure; no detail is returned. **The outcome is unknown**: read the status before retrying. |

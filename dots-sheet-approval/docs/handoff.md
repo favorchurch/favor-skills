@@ -85,3 +85,23 @@ Unverifiable offline (carry into Stage B): `setValues` coercion edge cases, `get
 ## 9. Disposition
 
 **READY_FOR_SANDBOX_AUTHORIZATION** together with **BLOCKED_REPO_ACCESS** and **BLOCKED_IDENTITY** (no independently authenticated reviewer or unauthorized-tester identity exists, so real authorization tests cannot run). Not `READY_FOR_REVIEW`: no real Google integration test has passed, and the exclusive-writer guarantee is unproven outside mocks. Not `BLOCKED_SECURITY_DESIGN`: a design that enforces the guarantees exists (ADR-001 Option B), gated on the unproven items above.
+
+## 10. Follow-up v0.1.1 — fixes for the `/code-review` findings on PR #8
+
+Findings were posted by the repo owner's review of draft PR #8 (medium effort). Each fix has a regression test in `test/pr8-review.test.js`; **10 of its 14 tests fail on the PR #8 code and pass now** (the other 4 are controls/defence-in-depth). Suite: **89 tests, 89 pass** (mock ports only).
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Cross-tab guard bypassable (`INDIRECT`/`CHAR(33)`, named ranges) | **Fixed**: formula deny-list replaced with a tokenizing allowlist |
+| 2 | Deleting newest audit row looked like a pending write; seq reused | **Fixed**: two-phase anchor (pending→committed); append refused on a tampered head |
+| 3 | `Jan 5`, `(123)` pass validation but Sheets converts them | **Fixed twice**: wider heuristic in the engine, and the adapter now writes **typed** cells via one `updateCells` request (Advanced Sheets service) so Sheets does not parse strings. Adapter behaviour **unverified on real Google** |
+| 4 | Sheets rewrites formula text → false FAILED | **Fixed** in comparison (case/space-insensitive outside string literals). Real normalization rules **unverified** |
+| 5 | Generic error claimed "nothing was changed" | **Fixed**: now says the outcome is unknown; check status |
+| 6 | Decision audited before saved → phantom approval if save failed | **Fixed**: save first, audit second, roll back on failure; apply requires an audited approval |
+| 7 (nit) | Whole audit verified inside lock each apply | **Not fixed**; documented pilot-scale limit |
+| 8 (nit) | Operator email match case-sensitive | **Fixed** |
+| 9 (nit) | Reviewer without `workbooks` crashed list | **Fixed** |
+| 10 (nit) | Exact replay after deadline returned an error | **Fixed**: returns the original (status `EXPIRED`, `duplicate:true`) |
+| owner note | Dry-run ends APPLIED because the mock enables apply | **Clarified**: dry-run now prints that the mock config enables apply and the real default is off |
+
+Unchanged: nothing has run on real Google; Stage A/B and D1–D6 still need founder authorization.

@@ -1,4 +1,4 @@
-# Security model (v0.1.0)
+# Security model (v0.1.1)
 
 Principle: favor, humans authorize and approve; engineering builds and tests; agents submit within delegated capability; a controlled writer applies only independently approved changes. **Fail closed** whenever identity, integrity or concurrency cannot be established.
 
@@ -23,7 +23,7 @@ Installing a skill ≠ authenticating an identity ≠ authorizing an operation �
 2. **Every callable entrypoint authorizes itself.** The exposed surface is an exact allowlist (tested); extra arguments are ignored; identity cannot be passed in.
 3. **Apply derives authority from the record.** A sealed approval (HMAC over proposal id, payload seal, decision, reviewer, time) bound to the exact payload; re-checks reviewer and submitter status, allowlist and expiry at execution.
 4. **Payload integrity.** HMAC-SHA256 seal with a server-held key (Script Properties). Reviewer approves a specific seal (`STALE_REVIEW` otherwise).
-5. **Audit-before-write.** `apply_intent` is persisted before any target write; completion after verified read-back. Audit is append-only by convention, hash-chained and HMAC-sealed, and its head is anchored outside the sheet (Script Property `AUDIT_ANCHOR`), so edits **and tail truncation** are detected before apply. Intent alone never exempts an expired proposal: only a durably recorded `APPLYING` state does.
+5. **Audit-before-write.** `apply_intent` is persisted before any target write; completion after verified read-back. Audit is append-only by convention, hash-chained and HMAC-sealed, and its head is anchored outside the sheet (Script Property `AUDIT_ANCHOR`) with a two-phase pending→committed marker, so edits **and deletion of the newest row** are detected, and nothing is appended on top of a tampered head. Decisions are saved first and audited second; if the audit fails the decision is rolled back, and apply additionally requires an audit entry carrying the approval's seal, so an unaudited approval can never cause a write. Intent alone never exempts an expired proposal: only a durably recorded `APPLYING` state does.
 6. **Idempotent, reconcilable apply.** Cells must each be exactly baseline or proposed on resume; anything else ⇒ `FAILED/RECONCILIATION_REQUIRED`.
 7. **Exclusive-writer gate.** Apply refuses unless protection that excludes all other editors is verified now. This is the only defence for the read→write window (see below).
 8. **No triggers, no public endpoint** in this build.
@@ -63,5 +63,5 @@ Each entry: `seq, tsMs, event, proposalId, actor{type,id}, data, prevSeal, seal`
 5. Audit append-only is conventional; deletion/edit is detected (chain + external anchor), not prevented. Anyone who can edit Script Properties can also move the anchor.
 6. Account-level submitter identity; a compromised operator session can submit (but never approve).
 7. Unknown Google behaviours listed in ADR-001 until Stage B tests run.
-8. Scale: every call opens the workbook and scans store tabs; apply verifies the whole audit chain inside the lock. Fine for a pilot, but linear growth against the 6-minute execution cap needs indexing/archiving before production.
+8. Scale (review nit, not fixed): every call opens the workbook and scans store tabs; apply verifies the whole audit chain inside the lock. Fine for a pilot, but linear growth against the 6-minute execution cap needs indexing/archiving before production.
 9. The connector in the engineering harness can write Sheets with `techsupport@` authority; it is outside this design and must not be used as an apply path.

@@ -1,6 +1,6 @@
 {
   "name": "dots-sheet-approval",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Pull-request-style approval workflow for Google Sheets changes proposed by AI agents. Offline-testable core; Apps Script adapter is a reference implementation.",
   "scripts": {

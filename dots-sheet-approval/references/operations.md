@@ -1,4 +1,4 @@
-# Operations runbook (v0.1.0)
+# Operations runbook (v0.1.1)
 
 Nothing below has been executed. Each stage needs the founder authorization listed in `docs/adr-001-architecture.md` (D1–D6). The engineering harness has **no Apps Script connector**; a human performs Stage B in a browser.
 
@@ -28,7 +28,7 @@ Do not create Apps Script, triggers, OAuth clients or service accounts in Stage 
 | Reviewer identity | `Session.getActiveUser().getEmail()`; blank ⇒ denied |
 
 Steps:
-1. script.google.com → New project (as the writer owner). Paste `src/engine.js` as `00_engine.gs`, `src/entrypoints.js` as `01_entrypoints.gs`, and `apps-script/review-app/{Code.gs,Review.html,appsscript.json}`.
+1. script.google.com → New project (as the writer owner). Paste `src/engine.js` as `00_engine.gs`, `src/entrypoints.js` as `01_entrypoints.gs`, and `apps-script/review-app/{Code.gs,Review.html,appsscript.json}`. Enable the **Advanced Google Sheets service (v4)** (Services → Google Sheets API); the manifest declares it. It is used for the single typed `updateCells` write.
 2. Project Settings → Script Properties: `HMAC_KEY` (`openssl rand -base64 32`; paste, never commit), `WORKBOOK_ID`, `CONFIG_JSON` (copy of `fixtures/config.example.json` with the real ids and **`applyEnabled:false`**), `REGISTRY_JSON` (no credential seals needed for operator relay).
 3. Deploy → New deployment → Web app → Execute as *Me*, access *within domain*.
 4. Share the workbook: reviewer **Viewer** only. Do not share the Apps Script project with reviewers.

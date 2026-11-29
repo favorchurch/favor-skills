@@ -1,5 +1,5 @@
 /**
- * Dots Sheet Approval — core engine (v0.1.0)
+ * Dots Sheet Approval — core engine (v0.1.1)
  *
  * Pure logic with injected ports. No Google APIs are referenced here, so the
  * same file runs under Node (offline tests) and Apps Script (V8). Adapters
@@ -117,7 +117,33 @@
 
   // ---------- typed cell model ----------
 
-  var FORMULA_DENY = /\b(IMPORTRANGE|IMPORTDATA|IMPORTFEED|IMPORTHTML|IMPORTXML|IMAGE|HYPERLINK)\s*\(/i;
+  // Formulas are validated against an ALLOWLIST (a deny-list missed INDIRECT/CHAR tricks and named ranges).
+  // Permitted: functions below, same-sheet A1 refs, numbers, double-quoted strings, arithmetic/comparison
+  // operators. Anything else (other functions, bare names / named ranges, '!' sheet refs, quotes) is refused.
+  var FORMULA_FUNCS = ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'ABS', 'IF', 'AND', 'OR', 'NOT', 'LEN', 'UPPER', 'LOWER', 'TRIM', 'CONCATENATE'];
+  function checkFormula(f) {
+    if (f.charAt(0) !== '=') return 'must start with =';
+    var body = f.slice(1), i = 0, prevFunc = false;
+    while (i < body.length) {
+      var rest = body.slice(i), m;
+      if ((m = /^"(?:[^"]|"")*"/.exec(rest))) { i += m[0].length; prevFunc = false; continue; }   // string literal
+      if ((m = /^\s+/.exec(rest))) { i += m[0].length; continue; }
+      if ((m = /^\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?::\$?[A-Za-z]{1,3}\$?[0-9]{1,7})?(?![A-Za-z0-9_.(])/.exec(rest))) { i += m[0].length; prevFunc = false; continue; } // A1 ref
+      if ((m = /^[A-Za-z][A-Za-z0-9_.]*(?=\s*\()/.exec(rest))) {                                   // function name
+        if (FORMULA_FUNCS.indexOf(m[0].toUpperCase()) === -1) return 'function ' + m[0].toUpperCase() + ' is not allowed';
+        i += m[0].length; prevFunc = true; continue;
+      }
+      if ((m = /^(?:[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|\.[0-9]+)/.exec(rest))) { i += m[0].length; continue; } // number
+      if ((m = /^(?:<=|>=|<>|[-+*\/^&=<>(),;%])/.exec(rest))) { i += m[0].length; continue; }      // operators
+      if (/^(TRUE|FALSE)(?![A-Za-z0-9_])/i.test(rest)) { i += /^(TRUE|FALSE)/i.exec(rest)[0].length; continue; }
+      return 'unsupported token near "' + rest.slice(0, 12) + '" (names, named ranges and sheet references are not allowed)';
+    }
+    return null;
+  }
+  // Sheets normalizes formula text (function/ref case, spacing). Compare outside string literals case- and space-insensitively.
+  function normFormula(f) {
+    return f.replace(/("(?:[^"]|"")*")|([^"]+)/g, function (_, str, other) { return str ? str : other.replace(/\s+/g, '').toUpperCase(); });
+  }
 
   // Invisible / direction-changing / control characters make what a reviewer sees differ from what is sealed.
   var BAD_CHARS = /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]/;
@@ -127,9 +153,13 @@
     if (str.charAt(0) === "'") fail(ERR.INVALID_PROPOSAL, 'a leading apostrophe is swallowed by Sheets', where);
   }
   // Conservative: anything made only of digits and number/date/time/currency punctuation, or a boolean word.
+  var MONTHS = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\b/i;
   function looksCoercible(str) {
     if (/^(true|false)$/i.test(str)) return true;
-    return /\d/.test(str) && /^[0-9\s.,\/:$\u20AC\u00A3\u20B1\u00A5%+\-eEAaPpMm]+$/.test(str);
+    if (/^\(\s*[0-9.,\s$\u20AC\u00A3\u20B1\u00A5%]+\)$/.test(str)) return true;                // (123) accounting negative
+    if (/\d/.test(str) && /^[0-9\s.,\/:$\u20AC\u00A3\u20B1\u00A5%+\-eEAaPpMm]+$/.test(str)) return true; // numbers/dates/times/currency
+    if (/\d/.test(str) && MONTHS.test(str) && str.replace(MONTHS, '').replace(/[0-9\s.,\/:\-]/g, '') === '') return true; // "Jan 5", "5 March 2026"
+    return false;
   }
 
   function validateCell(cell, policy, where) {
@@ -158,15 +188,21 @@
         if (typeof cell.v !== 'string' || keys.length !== 2 || cell.v.charAt(0) !== '=') fail(ERR.INVALID_PROPOSAL, 'bad formula cell', where);
         if (!policy.allowFormulas) fail(ERR.FORMULA_NOT_ALLOWED, 'formulas are not enabled for this workbook', where);
         if (cell.v.length > policy.maxFormulaLength) fail(ERR.PAYLOAD_TOO_LARGE, 'formula too long', where);
-        if (FORMULA_DENY.test(cell.v) || /https?:\/\//i.test(cell.v) || /[!']/.test(cell.v) || BAD_CHARS.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'formula uses a denied function, URL, cross-sheet reference or hidden character', where);
+        if (BAD_CHARS.test(cell.v)) fail(ERR.FORMULA_NOT_ALLOWED, 'formula contains hidden characters', where);
+        var why = checkFormula(cell.v);
+        if (why) fail(ERR.FORMULA_NOT_ALLOWED, 'formula refused: ' + why, where);
         return;
       default:
         fail(ERR.INVALID_PROPOSAL, 'unknown cell type', where);
     }
   }
 
-  function cellsEqual(a, b) { return canonicalize(a) === canonicalize(b); }
-  function gridsEqual(a, b) { return canonicalize(a) === canonicalize(b); }
+  function normCell(c) { return c && c.t === 'formula' && typeof c.v === 'string' ? { t: 'formula', v: normFormula(c.v) } : c; }
+  function cellsEqual(a, b) { return canonicalize(normCell(a)) === canonicalize(normCell(b)); }
+  function gridsEqual(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every(function (row, i) { return Array.isArray(row) && Array.isArray(b[i]) && row.length === b[i].length && row.every(function (c, j) { return cellsEqual(c, b[i][j]); }); });
+  }
 
   // ---------- engine factory ----------
 
@@ -225,8 +261,19 @@
         entry.seal = crypto.hmac('audit:' + entry.prevSeal + ':' + canonicalize({
           seq: entry.seq, tsMs: entry.tsMs, event: entry.event, proposalId: entry.proposalId, actor: entry.actor, data: entry.data
         }));
-        if (anchor) anchor.set({ seq: entry.seq, seal: entry.seal, prevSeal: entry.prevSeal }); // anchor first, then append
+        if (anchor) {
+          // Refuse to append on top of a head that disagrees with a COMMITTED anchor (row deleted/rewritten).
+          var a0 = anchor.get();
+          if (a0 && a0.committed && (!last || a0.seq !== last.seq || !constantTimeEqual(a0.seal, last.seal))) {
+            fail(ERR.AUDIT_INTEGRITY_FAILED, 'audit log head does not match the committed anchor (truncation?)');
+          }
+          anchor.set({ seq: entry.seq, seal: entry.seal, prevSeal: entry.prevSeal, committed: false }); // phase 1: pending
+        }
         audit.append(entry);
+        if (anchor) {
+          try { anchor.set({ seq: entry.seq, seal: entry.seal, prevSeal: entry.prevSeal, committed: true }); } // phase 2: committed
+          catch (ignore) { /* pending anchor that matches the head is still accepted by verifyAuditChain */ }
+        }
         return entry;
       } catch (e) {
         if (e instanceof ApprovalError) throw e;
@@ -249,9 +296,10 @@
       }
       if (anchor) {
         var a = anchor.get(), last = entries.length ? entries[entries.length - 1] : null;
-        var okAnchor = !a ? entries.length === 0
-          : (last && a.seq === last.seq && constantTimeEqual(a.seal, last.seal)) ||           // in sync
-            ((last ? a.seq === last.seq + 1 && a.prevSeal === last.seal : a.seq === 1 && a.prevSeal === 'GENESIS')); // append pending/failed
+        var inSync = !!(a && last && a.seq === last.seq && constantTimeEqual(a.seal, last.seal));
+        // Only an UNCOMMITTED anchor may be one ahead (append failed after phase 1). A committed anchor ahead = deleted row.
+        var pendingAhead = !!(a && a.committed !== true && (last ? a.seq === last.seq + 1 && a.prevSeal === last.seal : a.seq === 1 && a.prevSeal === 'GENESIS'));
+        var okAnchor = !a ? entries.length === 0 : (inSync || pendingAhead);
         if (!okAnchor) fail(ERR.AUDIT_INTEGRITY_FAILED, 'audit log head does not match the external anchor (truncation?)');
       }
       return entries.length;
@@ -290,7 +338,7 @@
         if (!auth.verifiedEmail || typeof auth.verifiedEmail !== 'string') fail(ERR.UNAUTHENTICATED, 'operator identity unavailable');
         var email = auth.verifiedEmail.toLowerCase();
         for (var j = 0; j < list.length; j++) {
-          if (list[j].operatorEmails && list[j].operatorEmails.indexOf(email) !== -1 &&
+          if (list[j].operatorEmails && list[j].operatorEmails.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) !== -1 &&
             list[j].authMethods && list[j].authMethods.indexOf('verified_operator') !== -1) match = list[j];
         }
       }
@@ -459,14 +507,24 @@
 
     function submit(auth, body) {
       var principal = authenticateSubmitter(auth);
-      var v = validateProposalBody(body, principal);
+      var relayedBy = auth.method === 'verified_operator' ? auth.verifiedEmail.toLowerCase() : null;
+      var cid = body && typeof body === 'object' ? body.clientRequestId : null;
+      var bodySeal = crypto.hmac('body:' + canonicalize({ submitter: principal.id, relayedBy: relayedBy, body: body === undefined ? null : body }));
       return withLock(function () {
-        var existing = store.findByIdempotency(principal.id, body.clientRequestId);
+        // Idempotency first: an exact replay returns the original even if it would no longer validate (e.g. deadline passed).
+        var prior = typeof cid === 'string' ? store.findByIdempotency(principal.id, cid) : null;
+        if (prior && prior.bodySeal) {
+          if (!constantTimeEqual(prior.bodySeal, bodySeal)) fail(ERR.IDEMPOTENCY_CONFLICT, 'clientRequestId was already used with a different proposal');
+          var pv = publicView(prior, false); pv.duplicate = true;
+          return pv;
+        }
+        var v = validateProposalBody(body, principal);
+        var existing = prior;
         var payload = {
           schemaVersion: 1,
           clientRequestId: body.clientRequestId,
           submitter: principal.id, // derived from authentication, never from the body
-          relayedBy: auth.method === 'verified_operator' ? auth.verifiedEmail.toLowerCase() : null, // sealed: the human who relayed
+          relayedBy: relayedBy, // sealed: the human who relayed
           workbookId: body.workbookId,
           sheetId: body.sheetId,
           changes: v.changes,
@@ -489,6 +547,7 @@
           statusCode: null,
           payload: payload,
           payloadSeal: sealPayload(payload),
+          bodySeal: bodySeal, // HMAC of the exact request, for idempotent replay
           updatedAtMs: payload.submittedAtMs
         };
         appendAudit('proposal_submitted', rec.proposalId, { type: 'submitter', id: principal.id }, { payloadSeal: rec.payloadSeal });
@@ -524,7 +583,7 @@
       if (!r) fail(ERR.REVIEWER_NOT_AUTHORIZED, 'not a registered reviewer');
       if (r.status !== 'active') fail(ERR.REVIEWER_REVOKED, 'reviewer access is revoked');
       return store.listProposals().filter(function (rec) {
-        return r.workbooks.indexOf(rec.payload.workbookId) !== -1;
+        return (r.workbooks || []).indexOf(rec.payload.workbookId) !== -1;
       }).map(function (rec) { return publicView(rec, false); });
     }
 
@@ -555,10 +614,8 @@
         if (decision === 'REJECT') {
           var rej = { proposalId: rec.proposalId, payloadSeal: rec.payloadSeal, decision: 'REJECT', reviewer: email, decidedAtMs: now };
           rej.seal = sealApproval(rej);
-          appendAudit('proposal_rejected', rec.proposalId, { type: 'reviewer', id: email }, {});
-          store.putApproval(rej);
           rec.status = STATUS.REJECTED; rec.statusCode = null; rec.reviewer = email; rec.decidedAtMs = now;
-          saveProposal(rec);
+          recordDecision(rec, rej, 'proposal_rejected', email);
           return publicView(rec, false);
         }
 
@@ -571,10 +628,8 @@
         }
         var apr = { proposalId: rec.proposalId, payloadSeal: rec.payloadSeal, decision: 'APPROVE', reviewer: email, decidedAtMs: now };
         apr.seal = sealApproval(apr);
-        appendAudit('proposal_approved', rec.proposalId, { type: 'reviewer', id: email }, { payloadSeal: rec.payloadSeal });
-        store.putApproval(apr);
         rec.status = STATUS.APPROVED; rec.statusCode = null; rec.reviewer = email; rec.decidedAtMs = now;
-        saveProposal(rec);
+        recordDecision(rec, apr, 'proposal_approved', email);
 
         var wp = workbookPolicy(rec.payload.workbookId);
         if (!wp.applyEnabled) {
@@ -583,6 +638,29 @@
         }
         return applyLocked(rec);
       });
+    }
+
+    /**
+     * Persist a decision, then audit it. If the audit cannot be written, roll the decision back so the
+     * audit never claims a decision that did not take effect, and no decision exists without its audit.
+     * If the rollback itself fails, apply still refuses: it requires an audited approval (see applyLocked).
+     */
+    function recordDecision(rec, decisionRecord, event, email) {
+      store.putApproval(decisionRecord);
+      try { saveProposal(rec); } catch (e) {
+        try { store.deleteApproval(rec.proposalId); } catch (ignore) { /* an unaudited approval is never applied */ }
+        throw e;
+      }
+      try {
+        appendAudit(event, rec.proposalId, { type: 'reviewer', id: email }, { payloadSeal: rec.payloadSeal, approvalSeal: decisionRecord.seal });
+      } catch (e) {
+        try {
+          store.deleteApproval(rec.proposalId);
+          rec.status = STATUS.PENDING; rec.statusCode = null; delete rec.reviewer; delete rec.decidedAtMs;
+          saveProposal(rec);
+        } catch (ignore) { /* apply will still refuse an unaudited approval */ }
+        throw e;
+      }
     }
 
     /** Re-attempt application of an already-approved or interrupted proposal. Authorization is re-derived from the sealed approval, not from the caller. */
@@ -651,6 +729,8 @@
         if (e instanceof ApprovalError) throw e;
         fail(ERR.AUDIT_UNAVAILABLE, 'audit log could not be read; nothing was changed');
       }
+      var audited = priorEvents.some(function (e) { return e.event === 'proposal_approved' && e.data && e.data.approvalSeal === apr.seal; });
+      if (!audited) return terminalBlock(ERR.APPROVAL_INVALID, 'approval has no matching audit record');
       var completed = priorEvents.some(function (e) { return e.event === 'apply_completed'; });
       var intent = priorEvents.filter(function (e) { return e.event === 'apply_intent'; })[0] || null;
       if (completed) { // audit is the source of truth for completion

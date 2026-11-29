@@ -71,7 +71,8 @@ function makeWorld(opts = {}) {
         return null;
       },
       getApproval: (id) => (approvals.has(id) ? JSON.parse(JSON.stringify(approvals.get(id))) : null),
-      putApproval: (a) => approvals.set(a.proposalId, JSON.parse(JSON.stringify(a)))
+      putApproval: (a) => approvals.set(a.proposalId, JSON.parse(JSON.stringify(a))),
+      deleteApproval: (id) => { if (w.failures.deleteApproval) throw new Error('store down'); approvals.delete(id); }
     },
     audit: {
       last: () => { if (w.failures.audit) throw new Error('audit down'); return auditLog.length ? auditLog[auditLog.length - 1] : null; },
@@ -95,7 +96,10 @@ function makeWorld(opts = {}) {
         const r = parse(a1);
         for (let i = 0; i < cells.length; i++) for (let j = 0; j < cells[i].length; j++) {
           if (w.failures.writeAfterFirstCell && (i + j) > 0) throw new Error('write interrupted');
-          grid.set(key(r.c1 + j, r.r1 + i), cells[i][j]);
+          let c = cells[i][j];
+          // MOCK of Sheets rewriting formula text (=sum(c2:c5) -> =SUM(C2:C5)) when enabled.
+          if (w.normalizeFormulas && c.t === 'formula') c = { t: 'formula', v: c.v.replace(/[a-z]+(?=\()|[a-z]{1,3}[0-9]+/g, (x) => x.toUpperCase()).replace(/\s+/g, '') };
+          grid.set(key(r.c1 + j, r.r1 + i), c);
         }
         w.writes.push(a1);
       },

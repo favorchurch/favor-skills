@@ -1,5 +1,5 @@
 /**
- * Dots Sheet Approval — Apps Script adapter for the REVIEW/APPLY web app (v0.1.0)
+ * Dots Sheet Approval — Apps Script adapter for the REVIEW/APPLY web app (v0.1.1)
  *
  * STATUS: UNEXECUTED REFERENCE IMPLEMENTATION. Nothing in this file has been run
  * against Google. See ../../docs/handoff.md ("Tests that remain blocked").
@@ -94,7 +94,8 @@ function storePort_(ss) {
     listProposals: function () { return all_(TABS_.proposals); },
     findByIdempotency: function (sid, cid) { return all_(TABS_.proposals).filter(function (r) { return r.payload.submitter === sid && r.payload.clientRequestId === cid; })[0] || null; },
     getApproval: function (id) { var sh = tab_(ss, TABS_.approvals), r = findRow_(sh, id); return r < 0 ? null : JSON.parse(sh.getRange(r, 2).getValue()); },
-    putApproval: function (a) { put_(TABS_.approvals, a.proposalId, a); }
+    putApproval: function (a) { put_(TABS_.approvals, a.proposalId, a); },
+    deleteApproval: function (id) { var sh = tab_(ss, TABS_.approvals), r = findRow_(sh, id); if (r > 0) { sh.deleteRow(r); SpreadsheetApp.flush(); } }
   };
 }
 // External head anchor for the audit chain. Lives in Script Properties, which reviewers/viewers cannot edit,
@@ -135,10 +136,23 @@ function sheetPort_(ss) {
     write: function (wb, gid, a1, cells) {
       if (wb !== ss.getId()) throw new Error('workbook mismatch');
       var r = sheetById_(ss, gid).getRange(a1);
-      // ONE setValues call (atomic w.r.t. our own steps). setValues parses strings as user input, so a formula
-      // cell is passed as its "=..." text. The engine refuses string cells that Sheets would coerce
-      // (numbers, dates, booleans, leading apostrophes, invisible characters), and read-back catches anything else.
-      r.setValues(cells.map(function (row) { return row.map(function (c) { return c.t === 'empty' ? '' : c.v; }); }));
+      // ONE typed batchUpdate (Advanced Sheets service, updateCells). Each cell carries an explicit type, so Sheets
+      // does not parse strings as user input ("Jan 5", "(123)", "007" stay text) and formulas go in the same request.
+      // The engine's coercion heuristic remains as defence in depth; read-back still verifies. UNVERIFIED on real Google.
+      var rows = cells.map(function (row) {
+        return { values: row.map(function (c) {
+          if (c.t === 'empty') return {};
+          var uev = c.t === 'string' ? { stringValue: c.v } : c.t === 'number' ? { numberValue: c.v }
+            : c.t === 'boolean' ? { boolValue: c.v } : c.t === 'formula' ? { formulaValue: c.v } : null;
+          if (!uev) throw new Error('unknown cell type');
+          return { userEnteredValue: uev };
+        }) };
+      });
+      Sheets.Spreadsheets.batchUpdate({ requests: [{ updateCells: {
+        range: { sheetId: Number(gid), startRowIndex: r.getRow() - 1, endRowIndex: r.getLastRow(),
+          startColumnIndex: r.getColumn() - 1, endColumnIndex: r.getLastColumn() },
+        rows: rows, fields: 'userEnteredValue'
+      } }] }, ss.getId());
       SpreadsheetApp.flush();
     },
     /**
