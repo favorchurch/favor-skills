@@ -1,0 +1,1 @@
+{"clientRequestId":"demo-0003-a","workbookId":"wb_synthetic_1","sheetId":"1001","changes":[{"range":"A1","expected":[[{"t":"empty"}]],"proposed":[[{"t":"string","v":"x"}]]}],"reason":"x","source":"y","usefulThrough":"2026-12-05T18:00:00+08:00","_expect":"TARGET_NOT_ALLOWED"}
