@@ -42,15 +42,15 @@ To switch, post a new comment with a different command. Each command runs one ro
 4. Resolve every blocking finding (anything behind `CHANGES_REQUESTED` or `BLOCKED`), or record on the PR why it does not apply. Push, then post the same command again for the new head. Any push invalidates the earlier review.
 5. Merge only on a completed review of the current head with no unresolved blocking finding, after the repository's own checks and approvals.
 
-PRs authored under `mbtiongson1` receive comment reviews rather than requested changes; the body still states the verdict. Treat it exactly as a request for changes.
+PRs authored by a configured comment-only author (currently `mbtiongson1`) receive comment reviews instead of requested changes. Read the verdict in the review body and act on that verdict: `CHANGES_REQUESTED` or `BLOCKED` blocks the merge even though GitHub shows a comment; `APPROVE` and `APPROVE_WITH_NITS` do not.
 
 ## Failure and unavailability
 
 - A failure notice (`quota_exhausted`, `auth_expired`, `timeout`, and so on) means no review exists. Report it with the request id and stop; `docs/USAGE.md` says what each means and who acts. Escalate host problems on favorchurch/rock-steward#321.
 - No reply at all: wait five minutes, check you posted an exact command with write access, then escalate. Do not treat silence as success.
-- A repository where the service is genuinely unavailable (not enabled, or the service is down) is handled per that repository, not per organization. Any other review there is a **bootstrap exception**: say so in the PR, name the mechanism, and never call it a Favor Review. Never bypass branch protection or required checks.
+- A repository where the service is genuinely unavailable (not enabled, or the service is down) is handled per that repository, not per organization. Say so on the PR and stop, unless that repository's own policy permits another independent review. Then, and only then, the other review is a **bootstrap exception**: record it on the PR, name the mechanism, and never call it a Favor Review. Never bypass branch protection or required checks.
 - Do not enable repositories, change reviewer routes or change the service's security configuration unless the owner explicitly asks.
 
 ## Onboarding a new repository
 
-New repositories inherit this policy: the owner enables the repository on the service (`docs/USAGE.md`, "Onboarding a repository"), and the repository's `CLAUDE.md` and `AGENTS.md` carry the policy block from `docs/policy-block.md` in this skill's directory.
+New repositories inherit this policy: the owner enables the repository on the service (`docs/USAGE.md`, "Onboarding a repository"), and the repository's `CLAUDE.md` and `AGENTS.md` carry the policy block from `policy-block.md` in this skill's directory (`favor-review/policy-block.md` in favor-skills).
