@@ -5,7 +5,7 @@ description: Review GitHub pull requests and code diffs against repository codin
 
 # Code Review
 
-> **Favor PRs: the canonical review is Favor Review.** For any pull request in a `favorchurch` repository, a completed review started by the `/review` PR comment is mandatory wherever available; follow the `favor-review` skill. This skill is the local review method (standards, spec, evidence). Use it to supplement that review or when asked for a local review. It **never** replaces the canonical `/review`, and you must not present its output as a Favor Review.
+> **Favor PRs: Favor Review is optional and recommended.** For pull requests in a `favorchurch` repository, a `/review` PR comment is not a merge gate; see the `favor-review` skill. This skill is a local review method (standards, spec, evidence). Use it alone or alongside Favor Review, or when asked for a local review. Its output is not a Favor Review, so do not present it as one.
 
 Review two independent axes without letting one mask the other:
 
