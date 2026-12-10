@@ -5,7 +5,7 @@ description: Review GitHub pull requests and code diffs against repository codin
 
 # Code Review
 
-> **Favor PRs: the canonical review is Favor Review.** For any ending pull request in a `favorchurch` repository (its base is the default or another long-lived branch), one completed independent review of its current head is mandatory: a Favor Review started by the `/review` PR comment wherever available, or a qualifying `REVIEW: APPROVED head <sha>` comment as the `favor-review` skill defines it. A stacked PR needs none of its own unless the user asks for one. Follow the `favor-review` skill for which applies. This skill is the local review method (standards, spec, evidence). Use it to supplement that review or when asked for a local review. It **never** replaces that review, and you must not present its output as a Favor Review.
+> **Favor PRs: the canonical review is Favor Review.** For any ending pull request in a `favorchurch` repository (any PR not positively shown to be stacked), one completed independent review of its current head is mandatory: a Favor Review started by the `/review` PR comment wherever available, or a qualifying `REVIEW: APPROVED head <sha>` comment as the `favor-review` skill defines it. A stacked PR needs none of its own unless the user asks for one. Follow the `favor-review` skill for which applies. This skill is the local review method (standards, spec, evidence). Use it to supplement that review or when asked for a local review. It **never** replaces that review, and you must not present its output as a Favor Review.
 
 Review two independent axes without letting one mask the other:
 
