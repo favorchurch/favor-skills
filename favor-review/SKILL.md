@@ -38,7 +38,7 @@ To switch, post a new comment with a different command. Each command runs one ro
 
 ## Procedure
 
-1. Push your changes. Open the PR. If it is stacked (rule 1), stop here: it needs no review of its own. If it is an ending PR that already has a posted `REVIEW: APPROVED head <sha>` for its current head (rule 2), skip to step 5.
+1. Push your changes. Open the PR. If it is stacked (rule 1) and the user did not ask for a review, stop here: it needs no review of its own. If the user asked for one, get it from the reviewer they named (rule 6). If it is an ending PR that already has a posted `REVIEW: APPROVED head <sha>` for its current head that counts under rule 2, and the user named no other reviewer, read every GitHub review and inline comment posted after it (the commands in `docs/USAGE.md`, "Checking the review is for the current head"). A newer `CHANGES_REQUESTED` or `BLOCKED` review, or an unresolved finding, blocks it: go to step 4. Otherwise skip to step 5.
 2. Post the command. Wait for `favor-review[bot]` to acknowledge it (usually within two minutes; reviews can take several minutes and may queue). An acknowledgement is not a review.
 3. Wait for the published review. Verify it: its `commit_id` and "Reviewed head" equal the current head SHA, its "Base" equals the current base SHA, and its state is not `DISMISSED`. Commands are in `docs/USAGE.md`, "Checking the review is for the current head". Read the body and the inline comments.
 4. Resolve every blocking finding (anything behind `CHANGES_REQUESTED` or `BLOCKED`), or record on the PR why it does not apply. Push, then post the same command again for the new head. Any push invalidates the earlier review.
