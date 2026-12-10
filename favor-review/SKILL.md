@@ -1,6 +1,6 @@
 ---
 name: favor-review
-description: Mandatory Favor PR review, one per ending PR (base is a long-lived branch). Use whenever a pull request in a favorchurch repository needs review, is about to be merged, or the user mentions /review, a reviewer, or Favor Review. Defines the PR comment command, how to pick or switch reviewer, how to verify the review is for the current HEAD, and what to do when it fails.
+description: Mandatory Favor PR review. Use whenever a pull request in a favorchurch repository needs review, is about to be merged, or the user mentions /review, a reviewer, or Favor Review. Defines the PR comment command, how to pick or switch reviewer, how to verify the review is for the current HEAD, and what to do when it fails.
 ---
 
 # Favor Review
@@ -11,14 +11,12 @@ description: Mandatory Favor PR review, one per ending PR (base is a long-lived 
 
 ## The rule (mandatory)
 
-1. Every ending PR **MUST** have one completed independent review of its current head before it merges. An *ending* PR is one whose base is the default branch or any other long-lived branch (such as `preview`, a release or a deployment branch). A *stacked* PR is one whose base is another open PR's head branch or an Auto Office run's integration branch, and is not itself a long-lived branch; its work reaches a long-lived branch only through that reviewed ending PR, so it needs no review of its own. A long-lived base always makes a PR ending, and any PR not positively shown to be stacked counts as ending. If the PR it is stacked on merges or closes first, do not merge it into the leftover branch: retarget it to a long-lived branch, where it is an ending PR.
-2. If the ending PR already carries a posted `REVIEW: APPROVED head <sha>` comment for its current head, that is its review: do not post `/review` as well (it would review the same head twice), unless the user named a reviewer (then post that reviewer's command). It counts only when all of this holds. It was posted by an account with write access to the repository (the same bar as `/review`). It says who reviewed, and that review can be looked up: Auto Office's names its run and review gate (`office status`, `office inspect`); a separate independent reviewer agent's names its harness, model, the brief it reviewed against and a review record that can be opened (an output file, log or session id), has a `base <sha>` line equal to the PR's current base, and that record shows the same verdict, head and base. It was not written by the PR's own author or its subagent. Auto Office's approval needs no base line, but it covers only a merge done by `office land`, which posts it from its lane or convergence review, merges pinned to that head, and refuses unless the merged result equals the tree its review approved; any other merge needs its own review. If the base moved after a reviewer agent's comment, get a new review. It is void until resolved while a later blocking verdict stands (a `REVIEW: CHANGES REQUESTED` comment, or a `CHANGES_REQUESTED` or `BLOCKED` GitHub review) or any finding in a review, inline comment or PR comment is unresolved, whenever it was posted. If the user named a reviewer, get that reviewer's review even when an approval exists. Checking either kind: `docs/USAGE.md`, "Checking the review is for the current head".
-3. Otherwise, wherever Favor Review is available, start the review by posting the `/review` command as a PR comment: `gh pr comment <n> --body "/review"`.
-4. You **MUST NOT** count self-review, the PR author's own subagent, a direct model call or `@claude review` as the review.
-5. You **MUST** verify the review is for the PR's current HEAD (and, for Favor Review, its current base) and resolve blocking findings before merging.
-6. You **MUST** honor an explicit reviewer choice and use the syntax below. Never silently change reviewer, model or account.
-7. You **MUST** fail visibly: if dispatch, authentication, subscription capacity or execution fails, or nothing happens, say so on the PR and stop. No completed review means the PR is blocked on review, not merged.
-8. A good review never authorizes a merge by itself. Branch protection, required checks, approvals and deployment rules still apply. Never bypass them.
+1. Wherever Favor Review is available, every PR **MUST** get a completed review started by posting the `/review` command as a PR comment. Do it with `gh pr comment <n> --body "/review"`.
+2. You **MUST NOT** substitute self-review, a locally dispatched reviewer, an independent subagent, a direct model call, `@claude review`, or any other mechanism. These may supplement the canonical review and never replace it.
+3. You **MUST** verify the review is for the PR's current HEAD (and current base) and resolve blocking findings before merging.
+4. You **MUST** honor an explicit reviewer choice and use the syntax below. Never silently change reviewer, model or account.
+5. You **MUST** fail visibly: if dispatch, authentication, subscription capacity or execution fails, or nothing happens, say so on the PR and stop. No completed review means the PR is blocked on review, not merged.
+6. A good review never authorizes a merge by itself. Branch protection, required checks, approvals and deployment rules still apply. Never bypass them.
 
 ## Choosing and switching reviewer
 
@@ -38,10 +36,10 @@ To switch, post a new comment with a different command. Each command runs one ro
 
 ## Procedure
 
-1. Push your changes. Open the PR. If it is stacked (rule 1) and the user did not ask for a review, stop here: it needs no review of its own. If the user asked for one, get it from the reviewer they named (rule 6): go to step 2. If the user named no other reviewer and the ending PR already has a completed review of its current head, either a posted `REVIEW: APPROVED head <sha>` comment whose author, record, head and base qualify under rule 2, or a completed Favor Review whose head and base equal the current ones (check as in step 3), do not post a command. Instead read every review on the PR (any author; body and inline comments) and every PR comment (the commands in `docs/USAGE.md`, "Checking the review is for the current head"). If a `CHANGES_REQUESTED` or `BLOCKED` verdict newer than that review stands, or any finding is unresolved whenever it was posted, go to step 4; otherwise go to step 5. In every other case, go to step 2.
+1. Push your changes. Open the PR.
 2. Post the command. Wait for `favor-review[bot]` to acknowledge it (usually within two minutes; reviews can take several minutes and may queue). An acknowledgement is not a review.
 3. Wait for the published review. Verify it: its `commit_id` and "Reviewed head" equal the current head SHA, its "Base" equals the current base SHA, and its state is not `DISMISSED`. Commands are in `docs/USAGE.md`, "Checking the review is for the current head". Read the body and the inline comments.
-4. Resolve every blocking finding (anything behind `CHANGES_REQUESTED` or `BLOCKED`, and any unresolved finding in a review or PR comment), or record on the PR why it does not apply. If you changed anything, push, then post the same command again for the new head: any push invalidates the earlier review. If nothing changed, go to step 5.
+4. Resolve every blocking finding (anything behind `CHANGES_REQUESTED` or `BLOCKED`), or record on the PR why it does not apply. Push, then post the same command again for the new head. Any push invalidates the earlier review.
 5. Merge only on a completed review of the current head with no unresolved blocking finding, after the repository's own checks and approvals.
 
 PRs authored by a configured comment-only author (currently `mbtiongson1`) receive comment reviews instead of requested changes. Read the verdict in the review body and act on that verdict: `CHANGES_REQUESTED` or `BLOCKED` blocks the merge even though GitHub shows a comment; `APPROVE` and `APPROVE_WITH_NITS` do not.

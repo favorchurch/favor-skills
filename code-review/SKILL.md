@@ -5,7 +5,7 @@ description: Review GitHub pull requests and code diffs against repository codin
 
 # Code Review
 
-> **Favor PRs: the canonical review is Favor Review.** For any ending pull request in a `favorchurch` repository (any PR not positively shown to be stacked), one completed independent review of its current head is mandatory: a Favor Review started by the `/review` PR comment wherever available, or a qualifying `REVIEW: APPROVED head <sha>` comment as the `favor-review` skill defines it. A stacked PR needs none of its own unless the user asks for one. Follow the `favor-review` skill for which applies. This skill is the local review method (standards, spec, evidence). Use it to supplement that review or when asked for a local review. It **never** replaces that review, and you must not present its output as a Favor Review.
+> **Favor PRs: the canonical review is Favor Review.** For any pull request in a `favorchurch` repository, a completed review started by the `/review` PR comment is mandatory wherever available; follow the `favor-review` skill. This skill is the local review method (standards, spec, evidence). Use it to supplement that review or when asked for a local review. It **never** replaces the canonical `/review`, and you must not present its output as a Favor Review.
 
 Review two independent axes without letting one mask the other:
 
@@ -27,4 +27,4 @@ Do not change team permissions or deploy merely to bypass this policy. Never imp
 
 ## Output
 
-Report separate **Standards** and **Spec** findings with exact paths/lines and severity. Distinguish confirmed bugs from uncertainties. Finish with a review verdict and explicit statement of remaining genuine blockers and unverified checks. Never approve, merge, or post a GitHub review unless asked. (Posting the `/review` comment for the canonical service is not a GitHub review; the `favor-review` skill says when it is required.)
+Report separate **Standards** and **Spec** findings with exact paths/lines and severity. Distinguish confirmed bugs from uncertainties. Finish with a review verdict and explicit statement of remaining genuine blockers and unverified checks. Never approve, merge, or post a GitHub review unless asked. (Posting the `/review` comment for the canonical service is not a GitHub review and is required by the `favor-review` skill.)
