@@ -22,7 +22,7 @@ Paste into any terminal-capable AI (Claude Code, Gemini CLI, Cursor, Windsurf, o
 Install the "speak-like-favor" folder from https://github.com/favorchurch/favor-skills into my AI agent's global skills directory, then confirm SKILL.md is present.
 ```
 
-#### Install Core Skill (`favor-review`) — mandatory for coding agents
+#### Install Core Skill (`favor-review`) — recommended for coding agents
 
 ```text
 Install the "favor-review" folder from https://github.com/favorchurch/favor-skills into my AI agent's global skills directory, then confirm SKILL.md and policy-block.md are present.
