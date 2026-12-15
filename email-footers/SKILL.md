@@ -1,6 +1,6 @@
 ---
 name: email-footers
-description: How to add, change or remove a Favor Church staff email footer or signature, such as a seasonal banner or the confidentiality notice. Use when someone asks for a Christmas or event GIF on staff email, a footer or signature change in Google Workspace or Gmail, doubled or missing footers, or removal of a seasonal banner.
+description: How to add, change or remove a Favor Church staff email footer or signature, such as a seasonal banner or the confidentiality notice. For a plain set or remove of the footer image, use footer-update. Use when someone asks for a Christmas or event GIF on staff email, a footer or signature change in Google Workspace or Gmail, doubled or missing footers, or removal of a seasonal banner.
 ---
 
 # Email footers and signatures
@@ -17,10 +17,13 @@ Staff mail at Favor gets text and images from two separate mechanisms. Pick the 
 | Visible in Compose or Sent | No. Only on the delivered copy | Yes |
 | Use for | Banners and notices every staff member must carry (seasonal GIF, confidentiality notice) | A person's own name, title and contact layout |
 
+To set or remove the footer banner, follow the `footer-update` skill. This skill is the background and the signature side.
+
 Default to the footer rule for anything org-wide. The Gmail API can set only the new-email default, never the reply/forward default, so a banner placed in personal signatures keeps reappearing as an old banner on replies.
 
 ### Admin footer rule
 
+- As of 2026-12-15 the live footer is two enabled rule copies, applied locally at **Staff > Manila** (id `1127f`) and **Staff > Global** (id `bd7cc`), both named "Confidentiality notice" when no banner is set. Staff > Korea and Staff > Brisbane have no copy. The parent units (Favor Manila, root) show only a disabled disclaimer rule, so checking the parents misses the live rules. Re-check live, because ids and units change with restructures.
 - Rules cannot be moved between org units and the rule editor has no org unit picker. To change scope, create a new rule on the target unit and disable (not delete) the old one.
 - A rule on a parent unit cascades to every child. Adding the same rule on a child as well gives a doubled footer. After any change, audit every unit and confirm exactly one enabled footer rule applies per staff unit.
 - The editor rejects `innerHTML` (Trusted Types). Insert HTML with a synthetic paste event.
@@ -39,7 +42,7 @@ Default to the footer rule for anything org-wide. The Gmail API can set only the
 
 As of the 2026-12-02 restructure (verify in the Admin console before relying on it):
 
-- **Favor Manila** and sub-units (**Require 2FA**, **Staff > Manila**, **Staff > Global**): Manila staff. The footer rule applies here. About 46 mnlstaff accounts, about 59 users counting Require 2FA members.
+- **Favor Manila** and sub-units (**Require 2FA**, **Staff > Manila**, **Staff > Global**): Manila staff. The footer rules sit on Staff > Manila and Staff > Global, not on the parent. About 46 mnlstaff accounts, about 59 users counting Require 2FA members.
 - **Root (Favor Church Global)**: bots, system and a few legacy accounts. No footer unless a rule is set there.
 - Not covered by the Manila footer: Brisbane, Korea, favorcare.org, shared and system accounts, and Non-Staff accounts.
 - Moving a person between org units changes whether they get the footer. Moving into Require 2FA also enforces 2-step verification, which can lock out unenrolled users.
@@ -77,4 +80,4 @@ Seasonal GIFs live in the favor.church WordPress media library, uploaded with wp
 
 ## Outcome log
 
-- 2026-12-15, Christmas GIF removal: already gone when checked. No Christmas append-footer rule remained at any org unit, 0 of 49 sampled personal signatures held the GIF, and a delivered test copy showed no GIF. The confidentiality notice was still appended. Nothing needed editing. Older 12-02 notes that describe a live Christmas rule on Favor Manila were stale by then, so audit the current rules instead of trusting them. The hosted GIF remains in the favor.church media library.
+- 2026-12-15, Christmas GIF removal: an earlier check reported it already gone, but it had only looked at the parent units, which show a disabled disclaimer. The live banner was in the Staff > Manila (`1127f`) and Staff > Global (`bd7cc`) rules. The image paragraph was removed, the notice kept, both rules renamed "Confidentiality notice", and the saves were verified by reopening. Delivered proof came from a test sent by Rico to his personal Gmail. The hosted GIF remains in the favor.church media library. Procedure: `footer-update`.
