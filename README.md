@@ -28,10 +28,10 @@ Install the "speak-like-favor" folder from https://github.com/favorchurch/favor-
 Install the "favor-review" folder from https://github.com/favorchurch/favor-skills into my AI agent's global skills directory, then confirm SKILL.md and policy-block.md are present.
 ```
 
-#### Install Core Skill (`footer-update`)
+#### Install Core Skill (`footer-signature`)
 
 ```text
-Install the "footer-update" folder from https://github.com/favorchurch/favor-skills into my AI agent's global skills directory, then confirm SKILL.md is present.
+Install the "footer-signature" folder from https://github.com/favorchurch/favor-skills into my AI agent's global skills directory, then confirm SKILL.md is present.
 ```
 
 #### Install Core Skill (`favor-design-system`)
@@ -81,7 +81,7 @@ Paste directly into any AI — web or terminal. Works in Claude.ai Projects and 
 | Skill | Description | Requirements (capability buckets) | Prompt to paste |
 |---|---|---|---|
 | `speak-like-favor` | Favor Church Manila voice and tone — drafting, editing, and QA-ing emails, announcements, invitations, and church copy | None | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/speak-like-favor/SKILL.md and follow it as your active writing and voice guidelines for this conversation.` |
-| `email-footers` | Add, change or remove staff email footers and signatures (Admin append-footer rules, Gmail API signatures, seasonal banners) | Google Admin Console Access + Gmail API Access (approval required) | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/email-footers/SKILL.md and follow it as your active skill instructions for staff email footers and signatures.` |
+| `footer-signature` | Set or remove the staff email footer banner and handle footers and signatures (Admin append-footer rules, Gmail API signatures, seasonal banners) | Google Admin Console Access + Gmail API Access (approval required) | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/footer-signature/SKILL.md and follow it as your active skill instructions for staff email footers and signatures.` |
 | `favor-design-system` | Favor Church 2026 visual system for apps, dashboards, prototypes, campaign art, slides, and design QA | None for guidelines · source/assets or code access as needed for implementation | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/favor-design-system/SKILL.md and follow it as my active Favor visual design guidelines. Read the linked references for the task.` |
 | `update-sunday-signups-sheet` | Compute and write the weekly CONNECT/SERVE/BUILD/FAVOR DNA signup counts into the CIW / SIGNUPS Google Sheet tab, sourced from Rock RMS (with residual Fluro union during the 2026 cutover) | **Rock RMS Access** + **Google Sheets Access** (required) · **Fluro Access** (cutover-only, tapering to unneeded) | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/update-sunday-signups-sheet/SKILL.md and follow it as your active skill instructions for updating the weekly CIW signup counts.` |
 | `attendees` | Look up registered or checked-in attendee counts for any event via Favor Event Tickets or Fluro | **Event Tickets Access** (required) · **Fluro Access** (optional fallback) | `Fetch https://raw.githubusercontent.com/favorchurch/favor-skills/main/CONFERENCE-2026/attendees/SKILL.md and follow it as your active skill instructions for looking up event attendee counts.` |
