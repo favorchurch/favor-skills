@@ -33,7 +33,7 @@ Default to the footer rule for anything org-wide. The Gmail API can set only the
 - Each write creates or updates a signature named "My signature" and sets only "For new emails use" to it. "On reply/forward use" is never changed and no API can change it. Reading the signature back returns whatever the new-email default points to.
 - A Gmail tab that is already open keeps the old defaults until a full reload. Saving General settings from a stale tab can write the old defaults back.
 - A signature is limited to 10,000 characters. Inline base64 images blow past it, so host images and link them.
-- Past runs used Node scripts with the key (apply, strip, backup). An Apps Script inserter (sheet-bound, reads `GIF_URL` from a Settings tab) exists but was tested on one account only. Treat it as a prototype.
+- Past runs used Node scripts with the key (apply, strip, backup). They live in the rico-mode repo under `.scratch/em-sig/`, not in this repo. An Apps Script inserter (sheet-bound, reads `GIF_URL` from a Settings tab) exists but was tested on one account only. Treat it as a prototype.
 
 ## Org units and who is covered
 
@@ -49,7 +49,7 @@ As of the 2026-12-02 restructure (verify in the Admin console before relying on 
 1. **Approval.** A change that touches all staff needs Rico's go. Replacing a person's signature needs sign-off per person. No announcement to staff unless Rico asks for one.
 2. **Back up first.** For a footer rule, save the full HTML from source view and a screenshot of the rule settings. For signatures, save each user's current signature HTML with a timestamp. Name the rollback (paste the saved HTML back, restore the old rule name, re-enable the old rule) before you start.
 3. **Sign-in.** Use Rico's signed-in browser session. Never type a password. If the console asks for sign-in or a passkey, stop and ask.
-4. **Verify on a delivered copy.** Send a test from a covered account to `app@favor.church` and read it in that inbox, never in the sender's Sent folder. Recheck every ten minutes for up to an hour. Delete the test mail from both mailboxes afterwards.
+4. **Verify on a delivered copy.** Send a test from a covered account to `app@favor.church` and read it in that inbox, never in the sender's Sent folder. Recheck every ten minutes for up to an hour. Afterwards delete only the test message you sent, from both mailboxes.
 5. **Check for doubles.** Two enabled rules, or a banner in both a footer and a personal signature, show twice.
 
 ## Hosted images
@@ -77,4 +77,4 @@ Seasonal GIFs live in the favor.church WordPress media library, uploaded with wp
 
 ## Outcome log
 
-- TODO: record the 2026-12-15 Christmas GIF removal outcome here (where the banner was found, what was edited, backup path, verification result).
+- 2026-12-15, Christmas GIF removal: already gone when checked. No Christmas append-footer rule remained at any org unit, 0 of 49 sampled personal signatures held the GIF, and a delivered test copy showed no GIF. The confidentiality notice was still appended. Nothing needed editing. Older 12-02 notes that describe a live Christmas rule on Favor Manila were stale by then, so audit the current rules instead of trusting them. The hosted GIF remains in the favor.church media library.
