@@ -17,7 +17,7 @@ Staff mail gets text and images from two separate mechanisms. Pick the right one
 | Scope | Per org unit, inherited by sub-units | One account at a time |
 | Applied | In transit, to every sent mail (new, reply, forward; internal and external) | At compose time, in the body |
 | Visible in Compose or Sent | No. Only on the delivered copy | Yes |
-| Use for | Banners and notices every staff member must carry | A person's own name, title and contact layout |
+| Use for | Banners and notices every staff member must carry (seasonal GIF, confidentiality notice) | A person's own name, title and contact layout |
 
 Default to the footer rule for anything org-wide. The Gmail API can set only the new-email default, never the reply/forward default, so a banner placed in personal signatures keeps reappearing as an old banner on replies.
 
@@ -47,19 +47,19 @@ Staff > Korea and Staff > Brisbane have no copy. The parent units (Favor Manila,
 
 As of the 2026-12-02 restructure (verify in the Admin console):
 
-- **Favor Manila** and sub-units (**Require 2FA**, **Staff > Manila**, **Staff > Global**): Manila staff, about 59 users.
+- **Favor Manila** and sub-units (**Require 2FA**, **Staff > Manila**, **Staff > Global**): Manila staff: about 46 mnlstaff accounts, about 59 users counting Require 2FA members.
 - **Root (Favor Church Global)**: bots, system and a few legacy accounts. No footer unless a rule is set there.
 - Not covered: Brisbane, Korea, favorcare.org, shared and system accounts, Non-Staff accounts.
 - Moving a person between org units changes whether they get the footer. Moving into Require 2FA also enforces 2-step verification and can lock out unenrolled users.
 
 ## Rules
 
-1. **Rico's go.** A change to the all-staff footer needs his go for the specific image or removal in this session before anything is saved. Replacing a person's signature needs sign-off per person. No announcement to staff unless Rico asks.
+1. **Rico's go.** Get his go and the end condition (a date, or "until told"). A change to the all-staff footer needs his go for the specific image or removal in this session before anything is saved. Replacing a person's signature needs sign-off per person. No announcement to staff unless Rico asks.
 2. **Browser.** Use ego-browser on Rico's signed-in session (rico@favor.church). If Admin asks for a password or passkey, never type it. Stop and ask.
 3. **Back up first.** For each rule save the full HTML from source view and a before screenshot to `.scratch/footer-signature-<date>/` in the working repo, never bare `/tmp`. Add after screenshots. For signatures, save each user's current signature HTML with a timestamp.
 4. **Edit only the image paragraph.** Leave the confidentiality notice paragraph byte for byte as it was.
 5. **Name the rollback before saving**: paste the backed-up HTML back and restore the old rule name (see Rollback).
-6. **Image gotchas.** The editor rejects `innerHTML` (Trusted Types). An `<img>` created by script saved with `src="http://undefined"`. Insert the image through the editor's own image dialog, or paste the HTML in source view (a synthetic paste event also works). After saving, reopen the rule and read the HTML back to check the saved `src`.
+6. **Image gotchas.** The editor rejects `innerHTML` (Trusted Types). An `<img>` created by script saved with `src="http://undefined"`. Insert the image through the editor's own image dialog, paste the HTML in source view (a synthetic paste event also works), or set `img.src` on the existing element inside the open editor. After saving, reopen the rule and read the HTML back to check the saved `src`.
 
 ## Steps: set
 
@@ -72,7 +72,7 @@ As of the 2026-12-02 restructure (verify in the Admin console):
 ```
 
    With a link URL, wrap the `<img>` in `<a href="LINK_URL">`. With alt text, add `alt="..."`.
-4. Rename each rule `<Season or event> banner + confidentiality notice` (for example "Christmas banner + confidentiality notice").
+4. Rename each rule `<Season or event> banner + confidentiality notice` (for example "Christmas banner + confidentiality notice"). Keep the notice in the same rule or a separate one, never twice.
 5. Save. Reopen each rule and confirm it persisted, is still **Enabled**, the image `src` is the real URL and the notice text is unchanged.
 
 ## Steps: remove
@@ -85,11 +85,11 @@ As of the 2026-12-02 restructure (verify in the Admin console):
 
 ## Verify
 
-The only proof is a delivered copy. Send a test from a covered account (for example rico@favor.church to his personal Gmail, or to `app@favor.church`) and read the delivered copy in that inbox, never the sender's Sent folder and never a single internal check. Confirm the banner appears once (set) or not at all (remove), the notice appears once, and nothing is doubled. Recheck about every ten minutes for up to an hour before calling it a failure. Report PASS or FAIL with before and after screenshots and the backup path. Afterwards delete only the test message you sent. Leave the hosted image in the media library until verified.
+The only proof is a delivered copy in an outside inbox. Ask Rico to send a test from rico@favor.church to his personal Gmail (or send one from a covered account to `app@favor.church` as an extra check, never as the only one), and read the delivered copy in that inbox, never the sender's Sent folder. Confirm the banner appears once (set) or not at all (remove) and the notice appears once. A banner in both a footer rule and a personal signature, or two enabled rules, shows twice. Recheck about every ten minutes for up to an hour before calling it a failure. Report PASS or FAIL with before and after screenshots and the backup path. Afterwards delete only the test message you sent, from both mailboxes. Leave the hosted image in the media library until verified.
 
 ## Rollback
 
-Paste the backed-up HTML into each rule's source view, restore the old name, save, reopen to verify. Rules are edited in place, so nothing needs re-enabling. For signatures, write back the saved signature HTML.
+Paste the backed-up HTML into each rule's source view, restore the old name, save, reopen to verify. If scope was changed by creating a new rule and disabling the old one, re-enable the old rule and disable the new one. Otherwise rules are edited in place and nothing needs re-enabling. For signatures, write back the saved signature HTML.
 
 ## Per-user signature (Gmail API)
 
