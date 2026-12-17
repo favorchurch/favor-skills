@@ -1,0 +1,11 @@
+{
+  "clientRequestId": "demo-0001-a",
+  "workbookId": "wb_synthetic_1",
+  "sheetId": "1001",
+  "changes": [
+    { "range": "C3", "expected": [[{ "t": "number", "v": 4 }]], "proposed": [[{ "t": "number", "v": 5 }]] }
+  ],
+  "reason": "Synthetic: Group A count corrected after recount",
+  "source": "synthetic-fixture: recount-sheet-001",
+  "usefulThrough": "2026-12-05T18:00:00+08:00"
+}

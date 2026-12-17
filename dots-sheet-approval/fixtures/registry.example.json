@@ -1,0 +1,12 @@
+{
+  "_comment": "SYNTHETIC placeholders only. credentialSeal is an HMAC of the credential, never the credential itself. Emails are reserved example domains.",
+  "submitters": [
+    { "id": "dots-shared", "status": "active", "credentialSeal": "<HMAC-SHA256 hex, generated at provisioning>",
+      "workbooks": ["SYNTHETIC_WORKBOOK_ID_REPLACE_AT_STAGE_A"], "authMethods": ["verified_operator"],
+      "operatorEmails": ["operator@example.test"] }
+  ],
+  "reviewers": {
+    "reviewer@example.test": { "status": "active", "workbooks": ["SYNTHETIC_WORKBOOK_ID_REPLACE_AT_STAGE_A"] }
+  },
+  "admins": ["admin@example.test"]
+}

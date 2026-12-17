@@ -1,0 +1,14 @@
+{
+  "_comment": "SYNTHETIC. applyEnabled stays false until docs/handoff.md critical tests pass against real Google.",
+  "lockTimeoutMs": 10000,
+  "maxUsefulThroughDays": 30,
+  "workbooks": {
+    "SYNTHETIC_WORKBOOK_ID_REPLACE_AT_STAGE_A": {
+      "sheets": { "1001": { "name": "Target", "allowedRanges": ["B2:D10"] } },
+      "allowFormulas": false,
+      "applyEnabled": false,
+      "requireExclusiveWriter": true,
+      "maxCells": 10
+    }
+  }
+}

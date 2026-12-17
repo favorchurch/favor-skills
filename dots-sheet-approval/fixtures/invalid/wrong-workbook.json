@@ -1,0 +1,1 @@
+{"clientRequestId":"demo-0006-a","workbookId":"wb_not_allowlisted","sheetId":"1001","changes":[{"range":"C3","expected":[[{"t":"number","v":4}]],"proposed":[[{"t":"number","v":5}]]}],"reason":"x","source":"y","usefulThrough":"2026-12-05T18:00:00+08:00","_expect":"TARGET_NOT_ALLOWED"}
