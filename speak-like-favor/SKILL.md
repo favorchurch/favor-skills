@@ -27,6 +27,8 @@ Write like a friendly peer and helpful thought partner. Keep copy warm, human, a
 
 Default to scannable email-style formatting unless the user asks for another format.
 
+The `Hey, [Name]!` greeting and the `Much love,` closing are for emails only. Leave both out of video scripts, subtitles, slides, and app text.
+
 - Start warm: `Hey, [Name]!`
 - Use short paragraphs.
 - Use bolding for key labels, dates, deadlines, venues, and action items.
